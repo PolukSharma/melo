@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Item · Melo</title>
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/explore.css">
+    <link rel="stylesheet" href="css/item.css">
+    <script src="js/navigation.js" defer></script>
+</head>
+<body>
+    <!-- Filled by Member 4's js/navigation.js. -->
+    <div id="navigation"></div>
+
+    <main class="container item-page">
+        <section class="panel" aria-live="polite">
+            <div id="item-status"></div>
+
+            <article id="item-details" class="item-details" hidden>
+                <img id="item-cover" class="item-cover" alt="" width="250" height="250">
+                <div id="item-cover-placeholder" class="item-cover item-cover--placeholder"
+                     aria-hidden="true" hidden>♫</div>
+                <div class="item-text">
+                    <p id="item-type" class="item-type-label"></p>
+                    <h1 id="item-title" class="item-title"></h1>
+                    <p id="item-artist" class="item-artist"></p>
+                    <dl id="item-facts" class="item-facts"></dl>
+                </div>
+            </article>
+        </section>
+
+        <!-- Member 7's community stats and rating chart (js/melo-charts.js). -->
+        <section id="item-community" class="panel" aria-labelledby="item-community-title" hidden>
+            <h2 id="item-community-title">Community</h2>
+            <div id="item-stats" aria-live="polite"></div>
+            <div id="rating-chart"></div>
+        </section>
+
+        <p class="muted item-attribution">Metadata from MusicBrainz. Cover art from the Cover Art Archive.</p>
+    </main>
+
+    <script src="js/melo-charts.js"></script>
+    <script src="js/item.js"></script>
+</body>
+</html>
