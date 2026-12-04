@@ -11,17 +11,37 @@ import com.melo.social.ConnectionSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
- * Music search and item metadata. Search results are saved to the items table so every result
- * has an itemId that ranking, Explore, and profiles can use.
+ * Music search with source fallback (Design 3.6) and item details for the item page.
+ * Live results are saved to items, so every result has an itemId that ranking, Explore, and
+ * profiles can use, and searching the same item again reuses its row.
  */
 public class SearchService {
 
-    static final int MAX_RESULTS = 20;
+    /** A search with no type returns up to this many songs and this many albums. */
+    static final int RESULTS_PER_TYPE = 10;
     static final int MAX_QUERY_LENGTH = 100;
+    static final String CACHED_MESSAGE =
+            "Music search is unavailable right now, so these are saved results.";
+    static final String NOTHING_CACHED_MESSAGE =
+            "Music search is unavailable right now and no saved results match. Please try again later.";
+
+    private static final Logger LOG = Logger.getLogger(SearchService.class.getName());
+
+    /**
+     * One search response. {@code message} is set only when the music source failed: it says the
+     * items are saved results, or that nothing could be shown.
+     */
+    public record SearchResult(List<ItemJson> items, boolean fromCache, String message) {
+    }
 
     private final MusicSource source;
     private final ConnectionSource connections;
@@ -42,70 +62,91 @@ public class SearchService {
     }
 
     /**
-     * Searches MusicBrainz and saves the results. If MusicBrainz is busy or down, falls back to
-     * matching items already in the catalog.
+     * Searches songs and albums by title, artist, or album name, or only one type when
+     * {@code rawType} is "song" or "album". A type whose source call fails falls back to matching
+     * saved items, and the result then carries a message.
      *
      * @throws IllegalArgumentException with a user-safe message for invalid input
-     * @throws MusicSourceException if MusicBrainz failed and the catalog has no match either
      */
-    public List<Item> search(String rawQuery, String rawType)
-            throws SQLException, MusicSourceException {
+    public SearchResult search(long userId, String rawQuery, String rawType) throws SQLException {
         String query = normalizeQuery(rawQuery);
-        ItemType type = parseType(rawType);
-        List<? extends Item> found;
-        try {
-            found = type == ItemType.SONG
-                    ? source.searchSongs(query, MAX_RESULTS)
-                    : source.searchAlbums(query, MAX_RESULTS);
-        } catch (MusicSourceException e) {
-            try (Connection conn = connections.get()) {
-                List<Item> local = itemDao.searchLocal(conn, type, query, MAX_RESULTS);
-                if (local.isEmpty()) {
-                    throw e;
-                }
-                return local;
+        List<ItemType> types = parseTypes(rawType);
+
+        // Call the source before opening a connection, so a slow source never holds one.
+        Map<ItemType, List<? extends Item>> live = new EnumMap<>(ItemType.class);
+        for (ItemType type : types) {
+            try {
+                live.put(type, type == ItemType.SONG
+                        ? source.searchSongs(query, RESULTS_PER_TYPE)
+                        : source.searchAlbums(query, RESULTS_PER_TYPE));
+            } catch (MusicSourceException e) {
+                LOG.log(Level.WARNING, "Music source failed (" + e.getReason() + "); using saved items", e);
             }
         }
-        List<Item> saved = new ArrayList<>(found.size());
+        boolean fromCache = live.size() < types.size();
+
+        List<Item> found = new ArrayList<>();
+        Set<Long> ranked;
         try (Connection conn = connections.get()) {
-            for (Item item : found) {
-                item.setItemId(itemDao.upsert(conn, item));
-                saved.add(item);
+            for (ItemType type : types) {
+                List<? extends Item> results = live.get(type);
+                if (results == null) {
+                    found.addAll(itemDao.searchLocal(conn, type, query, RESULTS_PER_TYPE));
+                } else {
+                    for (Item item : results) {
+                        item.setItemId(itemDao.upsert(conn, item));
+                        found.add(item);
+                    }
+                }
             }
+            ranked = itemDao.rankedByUser(conn, userId, found.stream().map(Item::getItemId).toList());
         }
-        return saved;
+        String message = !fromCache ? null : found.isEmpty() ? NOTHING_CACHED_MESSAGE : CACHED_MESSAGE;
+        List<ItemJson> items = found.stream()
+                .map(item -> ItemJson.of(item, ranked.contains(item.getItemId())))
+                .toList();
+        return new SearchResult(items, fromCache, message);
     }
 
     /**
-     * One item for the item page. An album whose track count was never fetched (search results
-     * don't include it) is looked up once; if MusicBrainz can't answer, the saved data is shown.
+     * One item for the item page, with the viewer's "Already ranked" mark. An album whose track
+     * count was never fetched (search results don't include it) is looked up once; if the source
+     * can't answer, the saved data is shown.
      */
-    public Optional<Item> getItem(long itemId) throws SQLException {
+    public Optional<ItemJson> getItem(long userId, long itemId) throws SQLException {
         if (itemId <= 0) {
             throw new IllegalArgumentException("itemId must be a positive number");
         }
-        Optional<Item> found;
+        Item item;
+        boolean ranked;
         try (Connection conn = connections.get()) {
-            found = itemDao.findById(conn, itemId);
+            Optional<Item> found = itemDao.findById(conn, itemId);
+            if (found.isEmpty()) {
+                return Optional.empty();
+            }
+            item = found.get();
+            ranked = !itemDao.rankedByUser(conn, userId, List.of(itemId)).isEmpty();
         }
-        if (found.isEmpty() || !needsTrackCount(found.get())) {
-            return found;
+        if (needsTrackCount(item)) {
+            item = fetchTrackCount(item);
         }
-        Item saved = found.get();
+        return Optional.of(ItemJson.of(item, ranked));
+    }
+
+    private Item fetchTrackCount(Item saved) throws SQLException {
         Item fresh;
         try {
-            // Looked up outside any connection so a slow MusicBrainz never holds a DB connection.
             fresh = source.lookup(saved.getItemType(), saved.getExternalId());
         } catch (MusicSourceException e) {
-            return found;
+            return saved;
         }
         if (fresh == null) {
-            return found;
+            return saved;
         }
         try (Connection conn = connections.get()) {
             fresh.setItemId(itemDao.upsert(conn, fresh));
         }
-        return Optional.of(fresh);
+        return fresh;
     }
 
     /** Trims and collapses spaces; rejects blank or overlong text. */
@@ -121,9 +162,13 @@ public class SearchService {
         return query;
     }
 
-    static ItemType parseType(String raw) {
+    /** Missing or blank means both types (songs first); otherwise "song" or "album". */
+    static List<ItemType> parseTypes(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of(ItemType.SONG, ItemType.ALBUM);
+        }
         try {
-            return ItemType.fromDbValue(raw);
+            return List.of(ItemType.fromDbValue(raw));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("type must be song or album");
         }

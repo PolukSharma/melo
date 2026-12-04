@@ -1,6 +1,8 @@
-/* Member 2: item page (item.html?itemId=N). Loads one song or album from api/search/item and
- * embeds Member 7's community stats and rating chart. API data is only set with textContent.
- * Uses MeloCharts.fetchJson, which unwraps the envelope and redirects to login.html on 401.
+/* Member 2: item page (item.html?itemId=N). Loads one song or album from api/item and embeds
+ * Member 7's average position and rating chart. "Add to my list" hands off to Member 4's ranking
+ * page as ranking.html?add={itemId}, which starts the comparisons (agreed in Session 1).
+ * API data is only set with textContent. Uses MeloCharts.fetchJson, which unwraps the envelope
+ * and redirects to login.html on 401.
  */
 (function () {
     'use strict';
@@ -47,6 +49,24 @@
         img.src = item.albumArtUrl;
     }
 
+    function showAction(item) {
+        var action = document.getElementById('item-action');
+        action.textContent = '';
+        if (item.alreadyRanked) {
+            var ranked = document.createElement('p');
+            ranked.className = 'item-ranked';
+            ranked.textContent = 'Already ranked';
+            action.appendChild(ranked);
+            return;
+        }
+        // TODO(Member 4): ranking.html reads ?add={itemId} and starts the add flow for that item.
+        var add = document.createElement('a');
+        add.className = 'btn btn-primary';
+        add.href = 'ranking.html?add=' + encodeURIComponent(item.itemId);
+        add.textContent = 'Add to my list';
+        action.appendChild(add);
+    }
+
     function render(item) {
         document.title = item.title + ' · Melo';
         document.getElementById('item-type').textContent = item.itemType === 'album' ? 'Album' : 'Song';
@@ -58,6 +78,7 @@
         addFact(facts, 'Released', item.releaseYear);
         addFact(facts, 'Tracks', item.trackCount);
         showCover(item);
+        showAction(item);
 
         statusEl.textContent = '';
         detailsEl.hidden = false;
@@ -74,7 +95,7 @@
         }
         setStatus('Loading…', 'loading');
         try {
-            render(await window.MeloCharts.fetchJson('api/search/item?itemId=' + encodeURIComponent(itemId)));
+            render(await window.MeloCharts.fetchJson('api/item?itemId=' + encodeURIComponent(itemId)));
         } catch (e) {
             setStatus(e.message, 'error');
         }

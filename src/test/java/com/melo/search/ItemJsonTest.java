@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.melo.model.Album;
@@ -23,7 +22,7 @@ class ItemJsonTest {
         song.setArtistName("Radiohead");
         song.setAlbumTitle("Pablo Honey");
         song.setReleaseYear(1992);
-        ItemJson json = ItemJson.of(song);
+        ItemJson json = ItemJson.of(song, false);
         assertEquals("song", json.itemType());
         assertEquals("Radiohead", json.artist());
         assertEquals("Pablo Honey", json.album());
@@ -35,10 +34,11 @@ class ItemJsonTest {
         Album album = new Album();
         album.setTitle("OK Computer");
         album.setTrackCount(12);
-        ItemJson json = ItemJson.of(album);
+        ItemJson json = ItemJson.of(album, true);
         assertEquals("album", json.itemType());
         assertEquals(Integer.valueOf(12), json.trackCount());
         assertNull(json.album());
+        assertTrue(json.alreadyRanked());
     }
 
     @Test
@@ -47,12 +47,12 @@ class ItemJsonTest {
         song.setItemId(7);
         song.setTitle("Creep");
         song.setArtistName("Radiohead");
-        // Same Gson settings as SearchServlet, ExploreServlet, and SocialHttp.
-        String text = new GsonBuilder().serializeNulls().create().toJson(ItemJson.of(song));
+        String text = SearchHttp.GSON.toJson(ItemJson.of(song, true));
         JsonObject json = JsonParser.parseString(text).getAsJsonObject();
         assertEquals(7, json.get("itemId").getAsLong());
         assertEquals("song", json.get("itemType").getAsString());
         assertEquals("Radiohead", json.get("artist").getAsString());
+        assertTrue(json.get("alreadyRanked").getAsBoolean());
         assertTrue(json.has("albumArtUrl") && json.has("releaseYear") && json.has("album"));
         assertFalse(json.has("artistName") || json.has("externalId"));
     }

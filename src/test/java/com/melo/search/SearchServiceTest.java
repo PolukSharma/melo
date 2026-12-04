@@ -1,31 +1,29 @@
 package com.melo.search;
 
+import static com.melo.search.SearchFakes.album;
+import static com.melo.search.SearchFakes.song;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.melo.model.Album;
-import com.melo.model.Item;
-import com.melo.model.ItemType;
 import com.melo.model.Song;
-import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
 import com.melo.music.MusicSourceException.Reason;
+import com.melo.search.SearchFakes.FakeItemDAO;
+import com.melo.search.SearchFakes.FakeSource;
+import com.melo.search.SearchService.SearchResult;
 
-import java.sql.Connection;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Business rules only: MusicBrainz and the items table are replaced by in-memory fakes. */
+/** Business rules only: MusicBrainz and the items table are in-memory fakes. */
 class SearchServiceTest {
+
+    private static final long USER = 42;
 
     private final FakeSource source = new FakeSource();
     private final FakeItemDAO dao = new FakeItemDAO();
@@ -33,32 +31,111 @@ class SearchServiceTest {
     private final SearchService service = new SearchService(source, () -> null, dao);
 
     @Test
-    void everySearchResultIsSavedAndGetsAnItemId() throws Exception {
-        source.songs = List.of(song("s1", "Creep"), song("s2", "Karma Police"));
-        List<Item> results = service.search("radiohead", "song");
-        assertEquals(List.of(1L, 2L), results.stream().map(Item::getItemId).toList());
-        assertEquals(2, dao.rows.size());
-    }
-
-    @Test
-    void searchingTheSameSongAgainKeepsItsItemId() throws Exception {
-        source.songs = List.of(song("s1", "Creep"));
-        long first = service.search("creep", "song").get(0).getItemId();
-        source.songs = List.of(song("s1", "Creep"));
-        assertEquals(first, service.search("creep", "song").get(0).getItemId());
-    }
-
-    @Test
-    void albumTypeSearchesAlbums() throws Exception {
+    @DisplayName("TC-11: a search returns songs and albums with title, artist, cover, and year")
+    void searchReturnsSongsThenAlbumsWithTheirDetails() throws Exception {
+        Song paranoid = song("s1", "Paranoid Android");
+        paranoid.setReleaseYear(1997);
+        paranoid.setAlbumArtUrl("https://coverartarchive.org/release-group/x/front-250");
+        source.songs = List.of(paranoid);
         source.albums = List.of(album("a1", "OK Computer", null));
-        assertInstanceOf(Album.class, service.search("ok computer", "ALBUM").get(0));
+
+        SearchResult result = service.search(USER, "ok computer", null);
+
+        assertEquals(List.of("song", "album"), result.items().stream().map(ItemJson::itemType).toList());
+        ItemJson first = result.items().get(0);
+        assertEquals("Paranoid Android", first.title());
+        assertEquals("Radiohead", first.artist());
+        assertEquals(Integer.valueOf(1997), first.releaseYear());
+        assertEquals("https://coverartarchive.org/release-group/x/front-250", first.albumArtUrl());
+        assertFalse(result.fromCache());
+        assertNull(result.message());
     }
 
     @Test
-    void blankOrOverlongQueryIsRejectedBeforeCallingMusicBrainz() {
-        assertThrows(IllegalArgumentException.class, () -> service.search(null, "song"));
-        assertThrows(IllegalArgumentException.class, () -> service.search("   ", "song"));
-        assertThrows(IllegalArgumentException.class, () -> service.search("x".repeat(101), "song"));
+    void aTypeLimitsTheSearchToSongsOrAlbums() throws Exception {
+        source.albums = List.of(album("a1", "OK Computer", null));
+        SearchResult result = service.search(USER, "ok computer", "ALBUM");
+        assertEquals(List.of("album"), result.items().stream().map(ItemJson::itemType).toList());
+        assertEquals(1, source.calls);
+    }
+
+    @Test
+    @DisplayName("TC-12: results already in the user's list are marked Already ranked")
+    void resultsInTheUsersListAreMarkedAlreadyRanked() throws Exception {
+        long ranked = dao.add(song("s1", "Creep")).getItemId();
+        dao.rankedIds.add(ranked);
+        source.songs = List.of(song("s1", "Creep"), song("s2", "Karma Police"));
+
+        List<ItemJson> items = service.search(USER, "radiohead", "song").items();
+
+        assertTrue(items.get(0).alreadyRanked());
+        assertEquals(ranked, items.get(0).itemId());
+        assertFalse(items.get(1).alreadyRanked());
+    }
+
+    @Test
+    @DisplayName("TC-13: a search with no matches returns no items and no error")
+    void noMatchesReturnsAnEmptyLiveResult() throws Exception {
+        SearchResult result = service.search(USER, "zzqxjv", null);
+        assertTrue(result.items().isEmpty());
+        assertFalse(result.fromCache(), "the page shows 'No results found. Check your spelling.'");
+        assertNull(result.message());
+    }
+
+    @Test
+    @DisplayName("TC-14: searching the same item twice keeps one catalog row")
+    void searchingTheSameItemAgainReusesItsRow() throws Exception {
+        source.songs = List.of(song("s1", "Creep"));
+        long first = service.search(USER, "creep", "song").items().get(0).itemId();
+        source.songs = List.of(song("s1", "Creep"));
+        long second = service.search(USER, "creep", "song").items().get(0).itemId();
+        assertEquals(first, second);
+        assertEquals(1, dao.rows.size());
+    }
+
+    @Test
+    @DisplayName("TC-48: with the source down, saved matches are shown with a message")
+    void sourceDownShowsSavedMatchesWithAMessage() throws Exception {
+        dao.add(song("s1", "Creep"));
+        source.songFailure = new MusicSourceException(Reason.RATE_LIMITED, "busy");
+        source.albumFailure = new MusicSourceException(Reason.RATE_LIMITED, "busy");
+
+        SearchResult result = service.search(USER, "creep", null);
+
+        assertEquals(List.of("Creep"), result.items().stream().map(ItemJson::title).toList());
+        assertTrue(result.fromCache());
+        assertEquals(SearchService.CACHED_MESSAGE, result.message());
+        assertEquals("creep", dao.lastLocalQuery);
+    }
+
+    @Test
+    @DisplayName("TC-48: with the source down and nothing saved, the message says no results are available")
+    void sourceDownWithNothingSavedSaysSo() throws Exception {
+        source.songFailure = new MusicSourceException(Reason.UNAVAILABLE, "down");
+        source.albumFailure = new MusicSourceException(Reason.UNAVAILABLE, "down");
+        SearchResult result = service.search(USER, "creep", null);
+        assertTrue(result.items().isEmpty());
+        assertEquals(SearchService.NOTHING_CACHED_MESSAGE, result.message());
+    }
+
+    @Test
+    void ifOnlyTheAlbumCallFailsSongsAreLiveAndAlbumsAreSaved() throws Exception {
+        dao.add(album("a9", "OK Computer", 12));
+        source.songs = List.of(song("s1", "Airbag"));
+        source.albumFailure = new MusicSourceException(Reason.RATE_LIMITED, "busy");
+
+        SearchResult result = service.search(USER, "ok computer", null);
+
+        assertEquals(List.of("Airbag", "OK Computer"), result.items().stream().map(ItemJson::title).toList());
+        assertTrue(result.fromCache());
+        assertEquals(SearchService.CACHED_MESSAGE, result.message());
+    }
+
+    @Test
+    void blankOrOverlongQueryIsRejectedBeforeCallingTheSource() {
+        assertThrows(IllegalArgumentException.class, () -> service.search(USER, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.search(USER, "   ", null));
+        assertThrows(IllegalArgumentException.class, () -> service.search(USER, "x".repeat(101), null));
         assertEquals(0, source.calls);
     }
 
@@ -70,146 +147,44 @@ class SearchServiceTest {
     @Test
     void typeMustBeSongOrAlbum() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> service.search("creep", "artist"));
+                () -> service.search(USER, "creep", "artist"));
         assertEquals("type must be song or album", e.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> service.search("creep", null));
-    }
-
-    @Test
-    void whenMusicBrainzIsBusySearchFallsBackToTheCatalog() throws Exception {
-        Song saved = dao.add(song("s1", "Creep"));
-        source.failure = new MusicSourceException(Reason.RATE_LIMITED, "busy");
-        assertEquals(List.of(saved), service.search("creep", "song"));
-        assertEquals("creep", dao.lastLocalQuery);
-    }
-
-    @Test
-    void whenMusicBrainzIsDownAndTheCatalogHasNoMatchTheErrorIsReported() {
-        source.failure = new MusicSourceException(Reason.UNAVAILABLE, "down");
-        MusicSourceException e = assertThrows(MusicSourceException.class,
-                () -> service.search("creep", "song"));
-        assertSame(source.failure, e);
     }
 
     @Test
     void itemPageFetchesAMissingTrackCountOnceAndSavesIt() throws Exception {
         long id = dao.add(album("a1", "OK Computer", null)).getItemId();
-        source.lookupResult = album("a1", "OK Computer", 12);
+        source.lookupResults.put("a1", album("a1", "OK Computer", 12));
 
-        Album shown = (Album) service.getItem(id).orElseThrow();
-        assertEquals(Integer.valueOf(12), shown.getTrackCount());
-        assertEquals(id, shown.getItemId());
+        ItemJson shown = service.getItem(USER, id).orElseThrow();
+        assertEquals(Integer.valueOf(12), shown.trackCount());
+        assertEquals(id, shown.itemId());
 
-        int callsAfterFirstVisit = source.calls;
-        service.getItem(id);
-        assertEquals(callsAfterFirstVisit, source.calls, "a saved track count is not fetched again");
+        service.getItem(USER, id);
+        assertEquals(1, source.lookedUp.size(), "a saved track count is not fetched again");
     }
 
     @Test
-    void itemPageShowsSavedDataWhenMusicBrainzFails() throws Exception {
+    void itemPageShowsSavedDataWhenTheSourceFails() throws Exception {
         long id = dao.add(album("a1", "OK Computer", null)).getItemId();
-        source.failure = new MusicSourceException(Reason.UNAVAILABLE, "down");
-        Album shown = (Album) service.getItem(id).orElseThrow();
-        assertEquals("OK Computer", shown.getTitle());
-        assertNull(shown.getTrackCount());
+        source.lookupFailure = new MusicSourceException(Reason.UNAVAILABLE, "down");
+        ItemJson shown = service.getItem(USER, id).orElseThrow();
+        assertEquals("OK Computer", shown.title());
+        assertNull(shown.trackCount());
     }
 
     @Test
-    void songsAreServedFromTheCatalogWithoutCallingMusicBrainz() throws Exception {
+    void itemPageMarksAnItemTheUserAlreadyRanked() throws Exception {
         long id = dao.add(song("s1", "Creep")).getItemId();
-        assertEquals("Creep", service.getItem(id).orElseThrow().getTitle());
-        assertEquals(0, source.calls);
+        assertFalse(service.getItem(USER, id).orElseThrow().alreadyRanked());
+        dao.rankedIds.add(id);
+        assertTrue(service.getItem(USER, id).orElseThrow().alreadyRanked());
+        assertEquals(0, source.calls, "songs are served from the catalog");
     }
 
     @Test
     void unknownItemIsEmptyAndNonPositiveIdIsRejected() throws Exception {
-        assertTrue(service.getItem(99).isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> service.getItem(0));
-    }
-
-    // ---- fakes -----------------------------------------------------------
-
-    private static Song song(String externalId, String title) {
-        Song song = new Song();
-        song.setExternalId(externalId);
-        song.setTitle(title);
-        song.setArtistName("Radiohead");
-        return song;
-    }
-
-    private static Album album(String externalId, String title, Integer trackCount) {
-        Album album = new Album();
-        album.setExternalId(externalId);
-        album.setTitle(title);
-        album.setArtistName("Radiohead");
-        album.setTrackCount(trackCount);
-        return album;
-    }
-
-    private static final class FakeSource implements MusicSource {
-        List<Song> songs = new ArrayList<>();
-        List<Album> albums = new ArrayList<>();
-        Item lookupResult;
-        MusicSourceException failure;
-        int calls;
-
-        @Override
-        public List<Song> searchSongs(String query, int limit) throws MusicSourceException {
-            calls++;
-            if (failure != null) {
-                throw failure;
-            }
-            return songs;
-        }
-
-        @Override
-        public List<Album> searchAlbums(String query, int limit) throws MusicSourceException {
-            calls++;
-            if (failure != null) {
-                throw failure;
-            }
-            return albums;
-        }
-
-        @Override
-        public Item lookup(ItemType type, String externalId) throws MusicSourceException {
-            calls++;
-            if (failure != null) {
-                throw failure;
-            }
-            return lookupResult;
-        }
-    }
-
-    /** In-memory items table keyed like the real unique key: type plus external ID. */
-    private static final class FakeItemDAO extends ItemDAO {
-        final Map<String, Item> rows = new LinkedHashMap<>();
-        String lastLocalQuery;
-        private long nextId = 1;
-
-        <T extends Item> T add(T item) {
-            item.setItemId(upsert(null, item));
-            return item;
-        }
-
-        @Override
-        public long upsert(Connection conn, Item item) {
-            String key = item.getItemType().dbValue() + ":" + item.getExternalId();
-            Item existing = rows.get(key);
-            long id = existing == null ? nextId++ : existing.getItemId();
-            rows.put(key, item);
-            return id;
-        }
-
-        @Override
-        public Optional<Item> findById(Connection conn, long itemId) {
-            return rows.values().stream().filter(i -> i.getItemId() == itemId).findFirst();
-        }
-
-        @Override
-        public List<Item> searchLocal(Connection conn, ItemType type, String query, int limit) {
-            lastLocalQuery = query;
-            return rows.values().stream().filter(i -> i.getItemType() == type).toList();
-        }
+        assertTrue(service.getItem(USER, 99).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> service.getItem(USER, 0));
     }
 }
