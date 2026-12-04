@@ -7,9 +7,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class RateLimiterTest {
+
+    @Test
+    @DisplayName("TC-47: a second request within one second is rejected; a third after 1.1 s is allowed")
+    void secondRequestRejectedAndThirdAllowedAfterOnePointOneSeconds() throws InterruptedException {
+        RateLimiter limiter = RateLimiter.onePerSecond();
+        assertTrue(limiter.tryAcquire());
+        assertFalse(limiter.tryAcquire());
+        Thread.sleep(1100);
+        assertTrue(limiter.tryAcquire());
+    }
 
     @Test
     void firstRequestIsAllowedImmediately() {

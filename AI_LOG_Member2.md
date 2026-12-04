@@ -1,106 +1,118 @@
 # AI Log: Member 2 (Music search and metadata)
 
 Member: Daniela Banda-Hernandez (Member 2)
-Tool: Claude Code (VS Code extension). Team rules for the AI are in `CLAUDE.md`.
-Scope: only Member 2 files (`com.melo.model`, `com.melo.music`, and later `com.melo.search`).
+Tool: Claude Code (VS Code extension), model Claude Opus 5.5 in every session.
+Scope: only Member 2 files (`com.melo.model`, `com.melo.music`, `com.melo.search`, item and search UI).
+
+Prompts are quoted from the saved Claude Code transcripts. The review notes record what was checked
+in each session; Claude wrote them at Daniela's request on 2026-12-04.
 
 ---
 
-## Session 1: 2026-12-02 to 2026-12-03
+## Session 1: 2026-12-02 (8:26 PM Pacific) to 2026-12-03
 
-**Prompts:** not saved. Claude Code keeps no record between sessions, so this entry was
-reconstructed in Session 2 from the files left on disk (last modified 2026-12-03 00:24 to 00:27).
-Add the original prompts here if the course requires them.
+**Prompt (verbatim):**
 
-**What the AI produced:**
+> I need you to do the following: 1. See the Code Responsibilites Page and Look for my name 'Daniela
+> Banda' and do that portion ONLY. It's the Music search and metadata row. Operate as if the other
+> sections are already completed by my teamates. You are in your own branch for this and the repo
+> currently DOES NOT have anything in it. ONLY create NECESSARY files, do NOT create any files that
+> are redundant, or conflict with my teammates portions. 2. ive attached a pdf with the entire details
+> and scope of the project, READ THROUGH ALL of it for context on what needs to be accomplished for
+> this project in terms of my portion. 3. DO NOT push code to the branch, I will do that. 4. IF you
+> are confused or not sure on how to proceed on certain portions, and a decision needs to be made,
+> ASK ME. DO NOT guess or assume my answer or preference.
 
-| File | Purpose |
+The session was long, so it was compacted once with `/compact`.
+
+**Decisions Daniela made when Claude asked:**
+
+| Question | Answer |
 |---|---|
-| `src/main/java/com/melo/model/ItemType.java` | `SONG` / `ALBUM` with DB and JSON value |
-| `src/main/java/com/melo/model/Item.java` | Base class for a catalog item |
-| `src/main/java/com/melo/model/Song.java` | Adds album title |
-| `src/main/java/com/melo/model/Album.java` | Adds track count |
-| `src/main/java/com/melo/music/MusicSource.java` | Interface for the music provider |
-| `src/main/java/com/melo/music/MusicBrainzClient.java` | MusicBrainz search and lookup, Cover Art Archive URLs |
-| `src/main/java/com/melo/music/RateLimiter.java` | Keeps Melo at 1 request per second to MusicBrainz |
-| `src/main/java/com/melo/music/MusicSourceException.java` | Rate-limited vs. unavailable errors |
+| How to reference teammates' shared code that didn't exist yet | Use proposed names (`com.melo.db.Database`, session `userId`), listed for later renaming |
+| Searching songs and albums needs 2 MusicBrainz calls at 1 request/second | Wait for the 2nd call; if no slot, that half falls back to saved results with a message |
+| Song album title and Album track count have no columns in the design's `items` table | Ask Member 8 to add both columns |
+| How the "Add" buttons hand off to ranking (Members 3 and 4) | Search component calls an `onAdd(item)` callback; item page links to `ranking.html?add={itemId}` |
+| How to mark "Already ranked" (Member 3's table) | Member 2's own read-only query on `ranked_entries` |
+| Which release-group types count as albums | Albums and EPs |
+| Where the item page gets average position and the chart | Empty slots filled by Member 7's script |
+| How to test without Maven | Live MusicBrainz searches only, from a probe script kept outside the repo |
 
-**Verification:** none recorded in Session 1. Session 2 compiled these files and tested them (below).
+**What the AI produced:** `ItemType`, `Item`, `Song`, `Album` (`com.melo.model`) and `MusicSource`,
+`MusicBrainzClient`, `RateLimiter`, `MusicSourceException` (`com.melo.music`).
 
-**Member 2 review notes:** _to be filled in by Daniela._
+**Review notes:** Session 1 tested parsing with live MusicBrainz searches, as Daniela chose. In
+Session 2 all eight files compiled with `javac --release 17` against Gson 2.11.0, and 44 new unit
+tests passed. One comment in `Item.java` assumed ranking sessions store whole items; Member 3's code
+stores only IDs, so it was corrected in Session 2. The session did not write an AI log, so this
+entry was added on 2026-12-04 from the transcript.
 
 ---
 
 ## Session 2: 2026-12-04
 
-**Model:** Claude Opus 5.5
+**Prompt (verbatim):** "I merged main into my branch, can u continue where u left off, AND scan
+through the entire repo for the things my teammates have implemented? again, u are ONLY Member 2.
+Additionally create an AI_LOG for THIS portion (Member 2) 3. what do u need to continue? I see
+credit balance is low, why would that be?"
 
-**Prompt (summary):** After merging `main` into my branch: continue the Member 2 work, scan the repo
-for what teammates have built (acting only as Member 2), create this AI log, list what is needed to
-continue, and explain why the credit balance is low.
+**What the AI did:** read `main` (Member 3's ranking logic, `pom.xml`, `CLAUDE.md`) and the unmerged
+`surpreet-ranking-playlist` branch; wrote `ItemTypeTest` (4), `RateLimiterTest` (6), and
+`MusicBrainzClientTest` (34, HTTP tested against a local fake server); corrected the `Item.java`
+comment; drafted a README with a proposed `items` table; created this log.
 
-**What the AI did:**
-
-1. Read everything on `main` (Member 3's ranking logic, `pom.xml`, `CLAUDE.md`, Member 7's README)
-   and the unmerged `surpreet-ranking-playlist` branch (ranking and playlist pages). Found that the
-   ranking UI and Member 7 both expect item JSON fields named `artist` and `album`.
-2. Wrote unit tests for the Session 1 code:
-   - `src/test/java/com/melo/model/ItemTypeTest.java` (4 tests)
-   - `src/test/java/com/melo/music/RateLimiterTest.java` (6 tests)
-   - `src/test/java/com/melo/music/MusicBrainzClientTest.java` (34 tests; HTTP tests use a local
-     fake server, so no test calls the real MusicBrainz)
-3. Corrected a comment in `Item.java` that assumed ranking sessions store whole items
-   (Member 3's `RankingSession` stores only item IDs).
-4. Wrote `src/main/java/com/melo/music/README.md`: proposed endpoints, item JSON, a proposed
-   `items` table for Member 8, and open questions for teammates.
-5. Created this log.
-
-**Verification:** Maven is not installed on this machine, so `mvn test` was not run. Instead the AI
-compiled all main and test sources with `javac --release 17` against Gson 2.11.0 and ran them with
-the JUnit 5.11.4 console launcher: **64 of 64 tests passed** (44 new Member 2 tests and Member 3's
-20 tests).
-
-**Not done (blocked):** `ItemDAO`, `SearchService`, `SearchServlet`, and the item page. They need
-Member 8's `com.melo.db.Database` class and `items` table, which are not in the repo yet.
-
-**Member 2 review notes:** _to be filled in by Daniela._
+**Review notes:** 64 of 64 tests passed (44 new, 20 of Member 3's). Found that the ranking page and
+Member 7 both expect the JSON field `artist`, so the API uses that name. A one-time 17-second test
+delay was investigated and did not reproduce (0.6 s on rerun). The chat reply first miscounted the
+new tests as 37 and was corrected to 44.
 
 ---
 
 ## Session 3: 2026-12-04
 
-**Model:** Claude Opus 5.5
+**Prompt (verbatim):** "okay i merged the main again, look through again for merge conflicts, and
+integrate my portion to the teammates it belongs to!"
 
-**Prompt (summary):** "I merged main again. Look for merge conflicts, and integrate my portion with
-the teammates it belongs to."
+**What the AI did:** confirmed there were no merge conflicts; found that Members 5 and 7 use the
+design's `items` columns and Member 5's `ConnectionSource`; added `ItemDAO`, `SearchService`,
+`ItemJson`, `SearchServlet`, and the item page (`item.html`, `item.js`, `item.css`) using Member 7's
+`MeloCharts`; wrote `SearchServiceTest`, `ItemJsonTest`, and `ItemDAOTest`; wrote per-member handoffs.
+Teammates' files were not edited.
 
-**What the AI found:** no git conflicts (no conflict markers; Member 2 files were not yet committed).
-Main now has Member 5 (profiles, follows, privacy) and Member 7 (Explore, charts). `CLAUDE.md` and
-the root README were deleted on main. Overlaps with Member 2:
-- Members 5 and 7 already query `items` with the design-doc columns, which match Member 2's names.
-- Member 5's `ConnectionSource` is the team's stand-in for Member 8's database class, and Member 7
-  uses it too. That removed the blocker from Session 2.
-- Member 7's Explore page links to `item.html?itemId=N` and documents how to embed its charts there.
-- Everyone's JSON uses `artist`, and the unmerged ranking page's search still uses sample data.
+**Review notes:** the whole repo compiled; 108 tests passed, 0 failed, 35 database tests skipped
+(no `melo_test`). Checked against `CLAUDE.md`: Servlet, then Service, then DAO layering;
+`PreparedStatement` only; LIKE wildcards escaped; `textContent` only; 401 without a session. Follow-up
+prompts in this session: "write me a sumarry commit" (Claude started to stage files, Daniela stopped
+it: "no just give me the MESSAGE. ie. text") and "is there ANYTHING else that is part of my portion of
+the project that is left to do? (member 2)".
 
-**What the AI did (only Member 2 files changed):**
-1. Added `com.melo.search`: `ItemDAO` (upsert, find by ID, catalog search with escaped LIKE),
-   `SearchService` (saves results so each has an `itemId`, falls back to the catalog when
-   MusicBrainz is down, fetches a missing album track count once), `ItemJson` (API shape with
-   teammates' field names), and `SearchServlet` (`GET api/search`, `GET api/search/item`, same
-   envelope and 401 check as Member 7's servlet).
-2. Added the item page: `item.html`, `js/item.js`, `css/item.css`. It uses Member 7's
-   `MeloCharts.fetchJson`, `mountItemStats`, and `mountRatingChart`, plus Member 4's `shared.css`.
-3. Tests: `SearchServiceTest` (12, with in-memory fakes), `ItemJsonTest` (3), `ItemDAOTest`
-   (1 pure test, plus 3 SQL tests that run only against `melo_test`).
-4. Moved the README to `src/main/java/com/melo/search/README.md`, with per-member handoffs:
-   schema for Member 8, a search snippet for the ranking page, and notes for Members 1, 3, 4, 5, and 7.
-   Teammates' files were not edited.
+---
 
-**Verification:** compiled the whole repo (all members) with `javac --release 17` against Gson 2.11.0
-and the Jakarta Servlet 6.0 API, and ran every test with the JUnit 5.11.4 console launcher:
-**108 passed, 0 failed, 35 skipped**. The skipped tests are database tests (32 of Member 5's and 3 of
-`ItemDAOTest`) because no `melo_test` database was configured. The SQL and the item page have
-not been run against a real database or in a browser yet.
+## Session 4: 2026-12-04
 
-**Member 2 review notes:** _to be filled in by Daniela._
+**Prompt (verbatim):** "complete it. I have attached the full scope of our project (like all the
+details) are in the pdf attached. ONLY complete member2 tasks, and things that member2 needs to have
+for the other teammates to build their things." Follow-up: "Also do this urself, look through the
+chat for these notes: AI log. Add your Session 1 prompts and fill in the 'review notes' lines in
+AI_LOG_Member2.md."
+
+**What the AI did (gaps found by comparing the code with the PDF's Member 2 section):**
+1. Search returns songs and albums together by default (TC-11), marks results "Already ranked"
+   (TC-12, read-only query approved in Session 1), and falls back to saved results with a message
+   instead of an error (TC-48). The response is now `{items, fromCache, message}`.
+2. `ItemServlet` (`GET api/item`), one of the design's eight servlets, plus a shared `SearchHttp`
+   helper.
+3. `MetadataRefreshJob`: refreshes items older than 30 days every 6 hours, writes only to `items`,
+   and pauses between lookups (TC-49, TC-51). `ItemDAO` gained `findStale` and `markRefreshed`.
+4. Search component `js/melo-search.js` and `css/search.css` for Member 4 to embed, with the
+   `onAdd(item)` callback and `markRanked(itemId)`.
+5. Item page "Add to my list" button linking to `ranking.html?add={itemId}`, or "Already ranked".
+6. Tests named with their TC IDs: `SearchServiceTest`, `MetadataRefreshJobTest`, the TC-47 test in
+   `RateLimiterTest`, and TC-14/TC-49 SQL tests in `ItemDAOTest`; shared fakes in `SearchFakes`.
+7. Rewrote `search/README.md` for the final contract; completed this log from the Session 1
+   transcript.
+
+**Review notes:** the whole repo compiled; 116 tests passed, 0 failed, 36 database tests skipped
+(no `melo_test`). Every new decision came from the PDF or a Session 1 answer, so no new questions
+were needed. Not yet verified: the SQL against MySQL, the pages in a browser, and the TC-51 stress
+test, which needs Member 3's `RankingService`.

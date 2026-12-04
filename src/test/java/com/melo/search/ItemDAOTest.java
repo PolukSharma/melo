@@ -1,6 +1,7 @@
 package com.melo.search;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -62,6 +64,31 @@ class ItemDAOTest {
     }
 
     @Test
+    @DisplayName("TC-49: only items refreshed more than 30 days ago are stale")
+    void onlyItemsOlderThanThirtyDaysAreStale() throws SQLException {
+        try (Connection conn = testDb().get()) {
+            long old = save(conn, album(UUID.randomUUID().toString(), "Old", null));
+            long recent = save(conn, album(UUID.randomUUID().toString(), "Recent", null));
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE items SET last_refreshed_at = "
+                    + "UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE item_id = ?")) {
+                ps.setLong(1, old);
+                ps.executeUpdate();
+            }
+            List<Long> stale = staleIds(conn);
+            assertTrue(stale.contains(old));
+            assertFalse(stale.contains(recent));
+
+            dao.markRefreshed(conn, old);
+            assertFalse(staleIds(conn).contains(old));
+        }
+    }
+
+    private List<Long> staleIds(Connection conn) throws SQLException {
+        return dao.findStale(conn, 30, 100_000).stream().map(Item::getItemId).toList();
+    }
+
+    @Test
+    @DisplayName("TC-14: saving the same item twice keeps one row, and a known track count is kept")
     void upsertInsertsOnceThenUpdatesTheSameRowAndKeepsTheTrackCount() throws SQLException {
         try (Connection conn = testDb().get()) {
             Album album = album(UUID.randomUUID().toString(), "Old Title", 12);

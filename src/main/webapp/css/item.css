@@ -64,6 +64,16 @@
     overflow-wrap: anywhere;
 }
 
+.item-action {
+    margin-top: 16px;
+}
+
+.item-ranked {
+    margin: 0;
+    font-weight: bold;
+    color: var(--success);
+}
+
 .item-attribution {
     font-size: 0.875rem;
     text-align: center;

@@ -11,16 +11,18 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * SQL for the items table, Melo's local copy of song and album metadata. Callers pass the
  * connection so one search can save all of its results on a single connection, and so Member 3's
  * ranking code can read items inside its own transaction.
  *
- * <p>TODO(Member 8): album_title, track_count, and UNIQUE (item_type, external_id) are proposed in
- * search/README.md; the upsert needs that unique key.
+ * <p>TODO(Member 8): add the nullable album_title and track_count columns (Song and Album in the
+ * class design; agreed in Session 1). The upsert relies on the design's UNIQUE (item_type, external_id).
  */
 public class ItemDAO {
 
@@ -121,6 +123,63 @@ public class ItemDAO {
             }
         }
         return items;
+    }
+
+    /**
+     * Which of these items the user has already ranked, for the "Already ranked" mark. A
+     * read-only query on Member 3's table (agreed in Session 1), so search does not depend on
+     * ranking code. TODO(Member 3): move it to RankedEntryDAO if you prefer; it must stay read-only.
+     */
+    public Set<Long> rankedByUser(Connection conn, long userId, List<Long> itemIds)
+            throws SQLException {
+        Set<Long> ranked = new HashSet<>();
+        if (itemIds.isEmpty()) {
+            return ranked;
+        }
+        StringBuilder sql = new StringBuilder(
+                "SELECT item_id FROM ranked_entries WHERE user_id = ? AND item_id IN (");
+        for (int i = 0; i < itemIds.size(); i++) {
+            sql.append(i == 0 ? "?" : ", ?");
+        }
+        sql.append(')');
+        try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            ps.setLong(1, userId);
+            for (int i = 0; i < itemIds.size(); i++) {
+                ps.setLong(i + 2, itemIds.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ranked.add(rs.getLong(1));
+                }
+            }
+        }
+        return ranked;
+    }
+
+    /** Items last refreshed more than {@code maxAgeDays} ago, oldest first (for MetadataRefreshJob). */
+    public List<Item> findStale(Connection conn, int maxAgeDays, int limit) throws SQLException {
+        List<Item> items = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT " + COLUMNS + " FROM items "
+                + "WHERE last_refreshed_at < UTC_TIMESTAMP() - INTERVAL ? DAY "
+                + "ORDER BY last_refreshed_at, item_id LIMIT ?")) {
+            ps.setInt(1, maxAgeDays);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    items.add(read(rs));
+                }
+            }
+        }
+        return items;
+    }
+
+    /** Records that an item was checked even though the source had nothing to update. */
+    public void markRefreshed(Connection conn, long itemId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE items SET last_refreshed_at = UTC_TIMESTAMP() WHERE item_id = ?")) {
+            ps.setLong(1, itemId);
+            ps.executeUpdate();
+        }
     }
 
     /** Escapes LIKE wildcards so user text matches literally. The escape character is '!'. */
