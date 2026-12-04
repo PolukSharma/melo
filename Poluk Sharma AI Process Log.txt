@@ -1,0 +1,365 @@
+# AI-Assisted Development Log
+# Melo – CSCI 201 Final Project, Member 5 (Profiles and Social)
+# Student Name: Poluk Sharma
+# Date: December 4, 2026
+
+AI TOOLS USED THROUGHOUT:
+- ChatGPT
+- Claude
+
+I used ChatGPT to generate prompts, and I used Claude to write the code piece by piece
+from the documentation we put together as a group, one requirement at a time. I stayed
+on my part: profiles, follows, privacy, and Compare. I read each piece before moving
+on to the next requirement.
+
+================================================================================
+SESSION 1: PRIVACY
+================================================================================
+- who can see a ranked list, a follower list, and Compare
+- public versus followers-only
+- the username and the Follow button stay visible
+
+
+PROMPT:
+From our docs: is_public = 1 means any signed-in user can see the rankings.
+is_public = 0 means followers only. The owner always sees their own lists.
+Keep the username, the counts, and the Follow button visible either way.
+Put the rule in one Java method and one SQL condition the other members can reuse.
+Call visibilityChanged() after a follow, an unfollow, or a privacy change.
+Leave a TODO for Member 7's chart cache. Do not add that class.
+
+
+AI RESPONSE SUMMARY:
+- canView covers the owner, a public profile, and a follower
+- VISIBLE_OWNER_SQL is the same check for queries
+- visibilityChanged() is empty for now, with a TODO
+
+WHAT I LEARNED:
+- The privacy rule had to be written down once. Otherwise the profile and the
+  lists would not match.
+
+ISSUES ENCOUNTERED:
+My first version hid the whole profile when someone was followers-only. There
+was no Follow button, so you could not follow them.
+
+HOW I FIXED IT:
+The header stays visible. Only the rankings, the follower lists, and Compare
+are hidden. A hidden list returns 403 instead of looking empty.
+
+WHY THIS WORKS:
+People still need to find the user and follow them. After the follow, the next
+request can see the lists.
+
+CODE SNIPPET USED:
+    public static boolean canView(long viewerId, long ownerId, boolean ownerIsPublic,
+            boolean viewerFollowsOwner) {
+        return viewerId == ownerId || ownerIsPublic || viewerFollowsOwner;
+    }
+
+TESTING:
+The owner can see their own followers-only list. A stranger can see a public
+list. A follower can see a followers-only list. A stranger cannot.
+
+================================================================================
+SESSION 2: REQUESTS AND ERRORS
+================================================================================
+- session check on every profile and social route
+- the {ok, data} / {ok, error} envelope
+- username length, search text, and song versus album
+
+
+PROMPT:
+Every route needs a signed-in session. Read userId from the session. No session
+is 401. Success is {"ok": true, "data": ...}. Failure is {"ok": false, "error":
+{"code": "...", "message": "..."}}. Use JSON and Cache-Control: no-store.
+A server error should say "Something went wrong. Please try again." and not
+include the SQL. Usernames are 3–20 characters. Search cannot be blank.
+Type is only "song" or "album". Use jakarta.servlet.
+
+
+AI RESPONSE SUMMARY:
+- one respond method checks the session and writes the JSON
+- bad input throws SocialException with 400
+- unexpected errors become a generic 500
+
+WHAT I LEARNED:
+- Both servlets should share that method. I did not want to copy the session
+  check into every route.
+
+ISSUES ENCOUNTERED:
+Opening a profile URL while logged out still returned the profile JSON.
+
+HOW I FIXED IT:
+If there is no session, the method returns 401 and does not call the service.
+A username shorter than 3 characters is rejected before the update.
+
+WHY THIS WORKS:
+The page is not what decides you are logged in. The server checks first.
+
+CODE SNIPPET USED:
+        Object value = session.getAttribute("userId");
+        return value instanceof Number ? ((Number) value).longValue() : null;
+
+TESTING:
+No session is 401. A blank search is 400. Type "playlist" is 400. Usernames of
+length 3 and 20 pass. Length 2 and 21 do not.
+
+================================================================================
+SESSION 3: FOLLOW AND SEARCH
+================================================================================
+- follow and unfollow
+- search by username
+- follower and following counts
+
+
+PROMPT:
+Follow and unfollow take {"userId": 2}. You cannot follow yourself. Following
+twice is 409 "You already follow this user." Unfollowing someone you do not
+follow is 404. An unknown user is 404. Search with q=jo finds usernames that
+contain "jo", but not the signed-in user. Keep it to 20 results. Use
+PreparedStatement. The follows primary key is (follower_id, followee_id).
+
+
+AI RESPONSE SUMMARY:
+- insert returns false when the follow already exists, and the service sends 409
+- delete returns false when there was no row, and the service sends 404
+- search uses a LIKE query and leaves the viewer out
+
+WHAT I LEARNED:
+- The database already rejects a duplicate follow. The code just has to turn
+  that into a normal error message.
+
+ISSUES ENCOUNTERED:
+Following the same person twice came back as a server error. Searching with an
+empty box was also accepted.
+
+HOW I FIXED IT:
+A duplicate key becomes 409 with "You already follow this user." An empty search
+is 400 with "Type a username to search for." Following yourself is 400 and does
+not insert a row.
+
+WHY THIS WORKS:
+The second follow does not add another row, and the page can show the message
+from the server instead of a generic failure.
+
+CODE SNIPPET USED:
+            if (e.getErrorCode() == ER_DUP_ENTRY) {
+                return false;
+            }
+
+TESTING:
+Search "jo" finds john and joanna and not me. Follow john, and the follower
+count goes to 1. Follow john again and it is 409. Follow myself and it is 400.
+Unfollow someone I do not follow and it is 404.
+
+================================================================================
+SESSION 4: PROFILE EDITS AND RANKINGS
+================================================================================
+- profile header with counts
+- change username
+- public versus followers-only toggle
+- song list and album list
+
+
+PROMPT:
+GET api/profile is my profile. GET api/profile?userId=3 is someone else's.
+Include isSelf, isFollowing, the two counts, and canViewRankings.
+GET api/profile/rankings?type=song or album returns that list, or 403 if I
+cannot view it. POST api/profile/update changes my username only, using the
+session user. A taken name is 409 "That username is taken."
+POST api/profile/visibility takes {"isPublic": false}. Ranks start at 1.
+Do not add a bio. A review here is a completed ranking, not written text.
+Mark the user queries for Member 1 and the ranking queries for Member 3.
+
+
+AI RESPONSE SUMMARY:
+- the header is built from the user row plus the follow counts
+- username and privacy updates use the session id
+- the rankings query includes the visibility check
+
+WHAT I LEARNED:
+- isSelf has to come from the server. That is what tells the page not to show
+  a Follow button on my own profile.
+
+ISSUES ENCOUNTERED:
+After I set a profile to followers-only, the other user could still open the
+rankings URL and see the list. I had only hidden it on the page.
+
+HOW I FIXED IT:
+The rankings request checks the visibility rule and returns 403 with
+"This user shares their rankings with followers only." Changing to a username
+that is already taken returns 409.
+
+WHY THIS WORKS:
+Hiding a section in the HTML does not stop someone from calling the URL.
+The next request sees the new is_public value, so the change shows up immediately.
+
+CODE SNIPPET USED:
+            if (!owner.canViewRankings()) {
+                throw SocialException.forbidden(SocialService.PRIVATE_MESSAGE);
+            }
+
+TESTING:
+The header counts match the follows rows. My own profile has isSelf true.
+Saving a new username and loading the profile again shows the new name.
+A taken username is 409. A private list is hidden from the other user on the
+next request. A user with no rankings gets an empty list, not an error.
+
+================================================================================
+SESSION 5: COMPARE
+================================================================================
+- items both users ranked
+- my rank and their rank, split into songs and albums
+
+
+PROMPT:
+GET api/social/compare?userId=2. Comparing with myself is 400.
+If their lists are followers-only and I do not follow them, return 403.
+Otherwise return the songs and albums we both ranked, with myRank and theirRank.
+Do not include something only one of us ranked.
+
+
+AI RESPONSE SUMMARY:
+- the query joins my list to their list on the item
+- songs and albums are split in the service
+- a hidden list is rejected before that query
+
+WHAT I LEARNED:
+- "Nothing in common" and "you cannot see this list" cannot both be an empty
+  result. The page cannot tell them apart.
+
+ISSUES ENCOUNTERED:
+Compare on a followers-only user looked like we had no songs in common.
+
+HOW I FIXED IT:
+The service checks visibility first. If I cannot see the list, it returns 403.
+If I can, and we share nothing, the lists are just empty.
+
+WHY THIS WORKS:
+An empty comparison now means we both have visible lists and no shared items.
+A private list is a 403 until I follow them.
+
+CODE SNIPPET USED:
+        if (!VisibilityPolicy.canView(viewerId, ownerId, owner.isPublic(), follows)) {
+            throw SocialException.forbidden(PRIVATE_MESSAGE);
+        }
+
+TESTING:
+A shared song comes back with my rank and their rank. Compare with myself is
+400. Compare with a followers-only user is 403, and after I follow them it works.
+An item only one of us ranked is left out.
+
+================================================================================
+SESSION 6: THE PAGES
+================================================================================
+- profile.html for the header, edit, lists, and Compare
+- friends.html for search
+- a spot on friends.html for Member 6's feed
+
+
+PROMPT:
+Use the shared CSS and the navigation div from Member 4. No frameworks.
+Build the page with createElement and textContent, not innerHTML.
+profile.html with no userId is my profile. profile.html?userId=12 is someone
+else's. On my profile, show the username field and the followers-only toggle.
+Do not show Follow on my own profile. On someone else's, show Follow, and show
+Compare only if I can see their rankings. Songs and albums are tabs.
+friends.html has a search box. Results link to that person's profile.
+Leave an empty div with id feed-root for Member 6. On 401, go to login.html.
+Show a loading line, an empty message, and the server's error message.
+
+
+AI RESPONSE SUMMARY:
+- social-api.js sends the request and redirects to login.html on 401
+- the profile page reloads after a follow
+- friends.js only searches and links to the profile
+
+WHAT I LEARNED:
+- The Follow button depends on isSelf from the server, not on whether the URL
+  has a userId. I can open my own id in the URL.
+
+ISSUES ENCOUNTERED:
+My own profile still showed a Follow button. Logged out, the profile page
+stayed up and showed a vague error.
+
+HOW I FIXED IT:
+The Follow button is only added when isSelf is false. A 401 from the request
+helper sends the browser to login.html. After a follow, the page loads the
+profile again so a followers-only list can appear.
+
+WHY THIS WORKS:
+The button matches the same isSelf flag the tests check. The redirect happens
+in one place, so both pages do it.
+
+CODE SNIPPET USED:
+        if (response.status === 401) {
+            window.location.href = 'login.html';
+            throw new ApiError('Please log in to continue.', 401, 'UNAUTHORIZED');
+        }
+
+TESTING:
+The edit section is only for my profile. Rankings stay hidden when I cannot
+view them. Search results go to profile.html?userId=. The friends page has
+an empty feed-root for Member 6.
+
+================================================================================
+SESSION 7: TESTS
+================================================================================
+- unit tests for the rules and the visibility checks
+- database tests for follow, search, profiles, and Compare
+
+
+PROMPT:
+Use JUnit 5. Pure tests do not need MySQL. Database tests run only when
+MELO_DB_URL points at melo_test, and they skip otherwise, so they never touch
+the melo database. Clear the tables before each test. Cover TC-33, TC-34, and
+TC-39. Load the MySQL driver with Class.forName so Tomcat can find it.
+Leave a TODO for Member 8 to switch this to the shared Database helper.
+
+
+AI RESPONSE SUMMARY:
+- tests skip unless the URL contains /melo_test
+- each database test starts from an empty set of tables
+- the connection helper loads the driver before connecting
+
+WHAT I LEARNED:
+- Skipping is better than failing the build on a machine that does not have
+  melo_test set up.
+
+ISSUES ENCOUNTERED:
+The database tests were ready to run against whatever database the URL named.
+I did not want that to be the real melo database.
+
+HOW I FIXED IT:
+The test setup skips unless the URL contains /melo_test. mvn test still runs
+the tests that do not need a database.
+
+WHY THIS WORKS:
+A skipped test is not a pass against the wrong database. The message says to
+point MELO_DB_URL at melo_test.
+
+CODE SNIPPET USED:
+        assumeTrue(url != null && url.contains("/melo_test"),
+                "Set MELO_DB_URL to the melo_test database to run database tests.");
+
+TESTING:
+mvn test runs the rule and visibility tests with no database. With melo_test
+set, the follow, search, profile, and Compare tests run.
+
+
+================================================================================
+REFLECTION
+================================================================================
+
+I used ChatGPT to turn each requirement from our group documentation into a
+prompt, then had Claude write that piece before I went on to the next one.
+That worked better than asking for the whole profile feature at once.
+
+I still had to check the result. The mistakes were ordinary ones: hiding the
+whole profile instead of just the lists, a Follow button on my own profile,
+a second follow coming back as a server error, and a private list that was
+only hidden in the page. The tests for TC-33, TC-34, and TC-39 are what I
+used to check those.
+
+Other AI usage: AI was also used to polish this process log.
+AI tools used: ChatGPT, Claude
