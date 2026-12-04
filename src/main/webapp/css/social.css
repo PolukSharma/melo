@@ -1,0 +1,296 @@
+/*
+ * Profile and Friends pages (Member 5). Layout, panels, buttons, inputs, focus outlines, and the
+ * mobile bottom navigation come from Member 4's css/shared.css (.container, .panel, .btn).
+ * This file only styles what is specific to profiles and social features, using shared.css
+ * variables; the fallbacks are the same values, for pages opened before shared.css loads.
+ */
+
+.profile-page .panel h2,
+.friends-page .panel h2 {
+    margin-bottom: 12px;
+    font-size: 1.15rem;
+}
+
+/* Header */
+
+.profile-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.profile-name {
+    margin: 0;
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+}
+
+.profile-badge {
+    padding: 2px 10px;
+    border: 1px solid var(--muted, #b0b0bf);
+    border-radius: 999px;
+    font-size: 0.85rem;
+    color: var(--muted, #b0b0bf);
+}
+
+.profile-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin: 12px 0;
+}
+
+.profile-count {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text, #f5f5f7);
+}
+
+button.profile-count {
+    min-height: 44px;
+    text-decoration: underline;
+}
+
+button.profile-count:hover {
+    color: var(--primary, #a78bfa);
+}
+
+.profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.profile-actions .btn {
+    min-height: 44px;
+}
+
+/* Toggle buttons: tabs, privacy switch, follow. aria-pressed drives the look. */
+
+.profile-tab,
+.profile-privacy-toggle,
+.social-follow-btn {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--primary, #a78bfa);
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.profile-tab[aria-pressed="true"],
+.profile-privacy-toggle[aria-pressed="true"],
+.social-follow-btn[aria-pressed="false"] {
+    background: var(--primary, #a78bfa);
+    color: #121218;
+}
+
+.profile-tab[aria-pressed="false"],
+.profile-privacy-toggle[aria-pressed="false"],
+.social-follow-btn[aria-pressed="true"] {
+    background: var(--surface, #1c1c26);
+    color: var(--primary, #a78bfa);
+}
+
+.profile-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+/* Edit form */
+
+.profile-edit-form label,
+.friends-search-form label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+
+.profile-edit-row {
+    display: flex;
+    gap: 8px;
+}
+
+.profile-edit-row input {
+    flex: 1;
+    min-width: 0;
+    /* A visible boundary for the field (WCAG 1.4.11), on top of shared.css input styles. */
+    border-color: var(--muted, #b0b0bf);
+}
+
+.profile-privacy {
+    margin-top: 16px;
+}
+
+.profile-privacy-toggle {
+    display: inline-flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.profile-privacy-state {
+    font-weight: 700;
+}
+
+.social-hint {
+    margin: 6px 0 0;
+    font-size: 0.9rem;
+    color: var(--muted, #b0b0bf);
+}
+
+/* Loading, empty, error, and success states */
+
+.social-status {
+    margin: 12px 0;
+}
+
+.social-status:empty {
+    display: none;
+}
+
+.social-status--loading,
+.social-status--empty {
+    color: var(--muted, #b0b0bf);
+}
+
+.social-status--error {
+    color: var(--danger, #f87171);
+    font-weight: 600;
+}
+
+.social-status--success {
+    color: var(--success, #4ade80);
+}
+
+/* Ranked lists and user lists */
+
+.profile-rank-list,
+.social-user-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-rank-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border, #353543);
+}
+
+.profile-rank-number {
+    min-width: 2ch;
+    font-weight: 700;
+    text-align: right;
+}
+
+.social-cover {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.social-cover--empty {
+    display: inline-block;
+    background: var(--surface-hover, #292936);
+}
+
+.profile-rank-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.profile-rank-title,
+.profile-compare-title {
+    font-weight: 600;
+    overflow-wrap: break-word;
+}
+
+.profile-rank-artist,
+.profile-compare-artist {
+    color: var(--muted, #b0b0bf);
+    overflow-wrap: break-word;
+}
+
+.social-user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--border, #353543);
+}
+
+.social-user-link {
+    color: var(--primary, #a78bfa);
+    font-weight: 600;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+
+/* Compare */
+
+.profile-compare-table {
+    width: 100%;
+    margin-bottom: 16px;
+    border-collapse: collapse;
+}
+
+.profile-compare-table caption {
+    padding-bottom: 8px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.profile-compare-table th,
+.profile-compare-table td {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--border, #353543);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.profile-compare-table tbody th {
+    width: 100%;
+    font-weight: normal;
+}
+
+.profile-compare-table td {
+    white-space: nowrap;
+}
+
+.profile-compare-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.profile-compare-item .social-cover {
+    width: 40px;
+    height: 40px;
+}
+
+/* Source attribution (MusicBrainz terms) */
+
+.social-attribution {
+    padding-top: 0;
+    font-size: 0.85rem;
+}
+
+.social-attribution a {
+    color: var(--primary, #a78bfa);
+    text-decoration: underline;
+}
+
+/* The attribution footer follows main on the profile page, so the footer (also a .container)
+   takes shared.css's bottom padding that clears the phone navigation bar. */
+main.container.profile-page {
+    padding-bottom: 0;
+}

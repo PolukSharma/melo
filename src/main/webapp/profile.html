@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile · Melo</title>
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/social.css">
+    <script src="js/navigation.js" defer></script>
+</head>
+<body>
+    <!-- Filled by Member 4's js/navigation.js. -->
+    <div id="navigation"></div>
+
+    <main class="container profile-page">
+        <section id="profile-header" class="profile-header" aria-live="polite">
+            <p class="social-status social-status--loading">Loading…</p>
+        </section>
+        <p id="profile-action-error" class="social-status social-status--error" role="alert"
+           hidden></p>
+
+        <section id="profile-edit" class="panel profile-edit"
+                 aria-labelledby="profile-edit-title" hidden>
+            <h2 id="profile-edit-title">Edit profile</h2>
+            <form id="profile-edit-form" class="profile-edit-form" novalidate>
+                <label for="profile-username">Username</label>
+                <div class="profile-edit-row">
+                    <input id="profile-username" name="username" type="text" minlength="3" maxlength="20"
+                           autocomplete="username" required aria-describedby="profile-username-hint">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+                <p id="profile-username-hint" class="social-hint">3–20 characters.</p>
+            </form>
+            <div class="profile-privacy">
+                <button id="profile-privacy-toggle" type="button" class="profile-privacy-toggle"
+                        aria-pressed="false" aria-describedby="profile-privacy-hint">
+                    <span>Followers only</span>
+                    <span id="profile-privacy-state" class="profile-privacy-state"
+                          aria-hidden="true">Off</span>
+                </button>
+                <p id="profile-privacy-hint" class="social-hint">
+                    When on, only people who follow you can see your rankings, follower lists,
+                    and comparisons.
+                </p>
+            </div>
+            <p id="profile-edit-status" class="social-status social-status--success" role="status"></p>
+            <p id="profile-edit-error" class="social-status social-status--error" role="alert"
+               hidden></p>
+        </section>
+
+        <section id="profile-rankings-section" class="panel"
+                 aria-labelledby="profile-rankings-title" hidden>
+            <h2 id="profile-rankings-title">Rankings</h2>
+            <div class="profile-tabs" role="group" aria-label="List type">
+                <button type="button" class="profile-tab" data-type="song" aria-pressed="true">Songs</button>
+                <button type="button" class="profile-tab" data-type="album"
+                        aria-pressed="false">Albums</button>
+            </div>
+            <div id="profile-rankings" aria-live="polite"></div>
+        </section>
+
+        <section id="profile-compare" class="panel" aria-labelledby="profile-compare-title" hidden>
+            <h2 id="profile-compare-title" tabindex="-1">In common</h2>
+            <div id="profile-compare-results" aria-live="polite"></div>
+        </section>
+
+        <section id="profile-people" class="panel" aria-labelledby="profile-people-title" hidden>
+            <h2 id="profile-people-title" tabindex="-1">Followers</h2>
+            <div id="profile-people-list" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <footer class="container social-attribution muted">
+        Music data from <a href="https://musicbrainz.org">MusicBrainz</a>.
+        Cover art from the <a href="https://coverartarchive.org">Cover Art Archive</a>.
+    </footer>
+
+    <script src="js/social-api.js"></script>
+    <script src="js/profile.js"></script>
+</body>
+</html>

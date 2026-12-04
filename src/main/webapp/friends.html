@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Friends · Melo</title>
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/social.css">
+    <script src="js/navigation.js" defer></script>
+</head>
+<body>
+    <!-- Filled by Member 4's js/navigation.js. -->
+    <div id="navigation"></div>
+
+    <main class="container friends-page">
+        <h1>Friends</h1>
+
+        <section class="panel" aria-labelledby="friends-search-title">
+            <h2 id="friends-search-title">Find people</h2>
+            <form id="friends-search-form" class="friends-search-form" role="search" novalidate>
+                <label for="friends-search-input">Username</label>
+                <div class="profile-edit-row">
+                    <input id="friends-search-input" name="q" type="search" maxlength="20"
+                           autocomplete="off" spellcheck="false">
+                    <button type="submit" class="btn btn-primary">Search</button>
+                </div>
+            </form>
+            <p id="friends-action-error" class="social-status social-status--error" role="alert" hidden></p>
+            <div id="friends-search-results" aria-live="polite"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="friends-feed-title">
+            <h2 id="friends-feed-title">Activity</h2>
+            <!-- TODO(Member 6): mount the Following / For You feed into #feed-root. -->
+            <div id="feed-root"></div>
+        </section>
+    </main>
+
+    <script src="js/social-api.js"></script>
+    <script src="js/friends.js"></script>
+</body>
+</html>
