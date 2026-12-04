@@ -1,0 +1,70 @@
+/* Member 2: item page. Uses Member 4's shared.css variables; item-* classes only. */
+
+.item-details {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+@media (min-width: 600px) {
+    .item-details {
+        flex-direction: row;
+    }
+}
+
+.item-cover {
+    width: 100%;
+    max-width: 250px;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--surface-hover);
+}
+
+.item-cover--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 64px;
+    color: var(--muted);
+}
+
+.item-type-label {
+    margin-bottom: 4px;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.item-title {
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+}
+
+.item-artist {
+    font-size: 1.15rem;
+}
+
+.item-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.item-facts dt {
+    color: var(--muted);
+}
+
+.item-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.item-attribution {
+    font-size: 0.875rem;
+    text-align: center;
+}
