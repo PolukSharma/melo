@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Community Chart · Melo</title>
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/explore.css">
+    <script src="js/navigation.js" defer></script>
+</head>
+<body>
+    <!-- Filled by Member 4's js/navigation.js. -->
+    <div id="navigation"></div>
+
+    <main class="container explore-page">
+        <h1>Community Chart</h1>
+        <p class="muted">Ranked by quality and number of ratings over the last 30 days. Items with
+            few ratings cannot top the chart on one or two high scores.
+            <a class="explore-link" href="explore.html">Back to Explore</a></p>
+
+        <section class="panel" aria-labelledby="chart-results-title">
+            <h2 id="chart-results-title" class="explore-sr">Chart</h2>
+            <div class="explore-controls">
+                <div class="explore-toggle" role="group" aria-label="Item type">
+                    <button type="button" class="explore-toggle__btn" data-chart-type="song"
+                            aria-pressed="true">Songs</button>
+                    <button type="button" class="explore-toggle__btn" data-chart-type="album"
+                            aria-pressed="false">Albums</button>
+                </div>
+                <div class="explore-toggle" role="group" aria-label="Whose ratings">
+                    <button type="button" class="explore-toggle__btn" data-chart-scope="all"
+                            aria-pressed="true">All users</button>
+                    <button type="button" class="explore-toggle__btn" data-chart-scope="friends"
+                            aria-pressed="false">Friends</button>
+                </div>
+            </div>
+
+            <ol id="chart-results" class="chart-list" aria-live="polite"></ol>
+        </section>
+
+        <p class="muted explore-attribution">Metadata from MusicBrainz. Cover art from the Cover Art Archive.</p>
+    </main>
+
+    <script src="js/melo-charts.js"></script>
+    <script src="js/community-chart.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Explore · Melo</title>
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/explore.css">
+    <script src="js/navigation.js" defer></script>
+</head>
+<body>
+    <!-- Filled by Member 4's js/navigation.js. -->
+    <div id="navigation"></div>
+
+    <main class="container explore-page">
+        <h1>Explore</h1>
+        <p class="muted">What the community has ranked in the last 30 days.
+            <a class="explore-link" href="community-chart.html">See the Community Chart</a></p>
+
+        <section class="panel" aria-labelledby="explore-results-title">
+            <h2 id="explore-results-title" class="explore-sr">Most-ranked items</h2>
+            <div class="explore-controls">
+                <div class="explore-toggle" role="group" aria-label="Item type">
+                    <button type="button" class="explore-toggle__btn" data-explore-type="song"
+                            aria-pressed="true">Songs</button>
+                    <button type="button" class="explore-toggle__btn" data-explore-type="album"
+                            aria-pressed="false">Albums</button>
+                </div>
+                <label class="explore-sort">
+                    <span>Sort by</span>
+                    <select id="explore-sort">
+                        <option value="users">Number of users</option>
+                        <option value="average">Average position</option>
+                    </select>
+                </label>
+            </div>
+
+            <ul id="explore-results" class="explore-grid" aria-live="polite"></ul>
+        </section>
+
+        <p class="muted explore-attribution">Metadata from MusicBrainz. Cover art from the Cover Art Archive.</p>
+    </main>
+
+    <script src="js/melo-charts.js"></script>
+    <script src="js/explore.js"></script>
+</body>
+</html>
