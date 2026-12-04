@@ -1,0 +1,248 @@
+/* Member 7: Explore, Community Chart, and rating chart styles.
+ * Loads after Member 4's css/shared.css and uses only its variables (--primary, --text,
+ * --muted, --border, --surface, --surface-hover, --background, --radius). Classes are
+ * namespaced .explore-*, .chart-*, .rating-chart__*. Shared classes are not restyled.
+ */
+
+.explore-sr {
+    position: absolute;
+    left: -9999px;
+}
+
+.explore-link {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.explore-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.explore-sort {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.explore-sort select {
+    padding: 8px 12px;
+}
+
+.explore-attribution {
+    font-size: 13px;
+}
+
+/* Toggle buttons (Explore, Community Chart, rating chart) */
+
+.explore-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.explore-toggle__btn {
+    padding: 8px 16px;
+    border: 0;
+    background: var(--background);
+    color: var(--text);
+}
+
+.explore-toggle__btn:hover {
+    background: var(--surface-hover);
+}
+
+.explore-toggle__btn[aria-pressed="true"] {
+    background: var(--primary);
+    color: #121218;
+    font-weight: 600;
+}
+
+.explore-toggle__btn:focus-visible {
+    outline-offset: -3px;
+}
+
+/* Explore grid */
+
+.explore-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+.explore-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--background);
+    overflow: hidden;
+}
+
+.explore-card__link {
+    display: block;
+    height: 100%;
+}
+
+.explore-card__link:hover {
+    background: var(--surface-hover);
+}
+
+.explore-card__art {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    background: var(--surface-hover);
+}
+
+.explore-card__art--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 48px;
+    color: var(--muted);
+}
+
+.explore-card__body {
+    padding: 12px;
+}
+
+.explore-card__rank {
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.explore-card__title {
+    margin: 2px 0;
+    font-size: 16px;
+}
+
+.explore-card__meta,
+.explore-card__stat {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* Community Chart list */
+
+.chart-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.chart-row {
+    display: grid;
+    grid-template-columns: 40px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.chart-row__rank {
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.chart-row__title {
+    font-weight: 600;
+}
+
+.chart-row__title:hover {
+    color: var(--primary);
+}
+
+.chart-row__meta {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.chart-row__stats {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.chart-row__score {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.chart-row__detail {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* Rating distribution bar chart (embedded on item pages) */
+
+.rating-chart {
+    margin: 16px 0;
+}
+
+.rating-chart__bars {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+    height: 180px;
+}
+
+.rating-chart__col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.rating-chart__bar {
+    display: block;
+    width: 100%;
+    background: var(--primary);
+    border-radius: 4px 4px 0 0;
+    min-height: 2px;
+}
+
+.rating-chart__count {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rating-chart__label {
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.item-stats {
+    font-weight: 600;
+}
+
+@media (max-width: 700px) {
+    .chart-row {
+        grid-template-columns: 32px 1fr;
+    }
+
+    .chart-row__stats {
+        grid-column: 2;
+        align-items: flex-start;
+    }
+
+    .rating-chart__bars {
+        gap: 3px;
+        height: 140px;
+    }
+}
