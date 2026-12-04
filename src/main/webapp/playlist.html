@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Playlist | Melo</title>
+
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/playlist.css">
+
+    <script src="js/navigation.js" defer></script>
+    <script src="js/playlist.js" defer></script>
+</head>
+
+<body>
+
+    <div id="navigation"></div>
+
+    <main class="container">
+
+        <section class="playlist-header panel">
+
+            <div class="playlist-icon" aria-hidden="true">
+                ♫
+            </div>
+
+            <div class="playlist-heading">
+
+                <p class="playlist-label">
+                    PERSONALIZED PLAYLIST
+                </p>
+
+                <h1>My Top 50</h1>
+
+                <p class="muted">
+                    Your highest-ranked songs, all in one place.
+                </p>
+
+                <p id="playlistCount"
+                   class="muted"
+                   role="status">
+                    0 songs
+                </p>
+
+                <a href="ranking.html" class="btn btn-primary">
+                    Manage Rankings
+                </a>
+
+            </div>
+
+        </section>
+
+        <section class="panel">
+
+            <div class="playlist-section-heading">
+
+                <h2>Your Songs</h2>
+
+                <span class="muted">
+                    Ranked in order
+                </span>
+
+            </div>
+
+            <p id="playlistMessage" role="status"></p>
+
+            <div id="playlistTable" hidden>
+
+                <div class="playlist-columns">
+
+                    <span>#</span>
+                    <span>Title</span>
+                    <span>Album</span>
+                    <span>Tier</span>
+
+                </div>
+
+                <div id="playlistList"></div>
+
+            </div>
+
+            <div id="playlistEmpty"
+                 class="empty-state"
+                 hidden>
+
+                <div class="empty-icon" aria-hidden="true">
+                    ♫
+                </div>
+
+                <h3>Your playlist is empty</h3>
+
+                <p>
+                    Rank some songs to build your playlist.
+                </p>
+
+                <a href="ranking.html" class="btn btn-primary">
+                    Start Ranking
+                </a>
+
+            </div>
+
+        </section>
+
+        <p class="playlist-note muted">
+
+            Your playlist automatically updates when
+            you change your song rankings.
+
+        </p>
+
+    </main>
+
+</body>
+</html>
