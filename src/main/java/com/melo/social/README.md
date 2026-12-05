@@ -14,7 +14,7 @@ Review pair: Member 1. Owns TC-33, TC-34, TC-39, and the profile/edit checks.
 | `.../ProfileDAO.java` | Temporary home for `users` reads and edits |
 | `.../RankedEntryDAO.java` | Ranked-list and shared-item reads, including list visibility checks |
 | `.../SocialHttp.java` | Session check, JSON envelope, body parsing for the two servlets |
-| `.../ConnectionSource.java` | Where connections come from (one method to swap for Member 8's helper) |
+| `.../ConnectionSource.java` | Injectable adapter to the shared Database connection factory |
 | `.../SocialModels.java`, `SocialException.java` | JSON shapes and user-safe errors |
 | `src/main/webapp/profile.html`, `friends.html` | Pages |
 | `src/main/webapp/js/social-api.js`, `profile.js`, `friends.js` | Page scripts (`window.MeloSocial` helpers) |
@@ -120,12 +120,12 @@ Each item below is a small, local change. No other file of mine needs restructur
 - **Member 6 (feed)**: `friends.html` has an empty `<div id="feed-root">` for the Following / For
   You feed. For privacy, join the event owner as `users u` and add
   `AND VisibilityPolicy.VISIBLE_OWNER_SQL`, binding the viewer ID twice.
-- **Member 7 (charts)**: put `ChartCache.invalidateAll()` inside
-  `VisibilityPolicy.visibilityChanged()`. It already runs after every follow, unfollow, and privacy
+- **Member 7 (charts)**: `VisibilityPolicy.visibilityChanged()` now calls
+  `ChartCache.invalidateAll()` after every follow, unfollow, and privacy
   change. Use `VISIBLE_OWNER_SQL` for the Friends/All scopes if you want the shared rule.
-- **Member 8 (database)**: replace the body of `ConnectionSource.fromEnvironment()` with
-  `Database::getConnection`. Note that under Tomcat the driver must be loaded explicitly
-  (`Class.forName("com.mysql.cj.jdbc.Driver")`) or `DriverManager` reports "No suitable driver".
+- **Member 8 (database)**: `ConnectionSource.fromEnvironment()` now delegates to
+  `Database::getConnection`, shared with accounts/search/Explore. Driver loading and UTC
+  configuration live in `Database`. See `docs/database.md`.
   Schema this code relies on (from the design doc):
   - `users(user_id, username UNIQUE, password_hash, is_public, created_at)`
   - `items(item_id, item_type, external_id, title, artist_name, release_year, album_art_url)`

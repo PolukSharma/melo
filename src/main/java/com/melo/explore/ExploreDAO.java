@@ -43,7 +43,7 @@ public class ExploreDAO {
     private final ConnectionSource connections;
 
     public ExploreDAO() {
-        // TODO(Member 8): switch to the shared com.melo.db.Database once it is merged.
+        // ConnectionSource delegates to the shared Database factory.
         this(ConnectionSource.fromEnvironment());
     }
 

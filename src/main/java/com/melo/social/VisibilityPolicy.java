@@ -43,7 +43,7 @@ public final class VisibilityPolicy {
      * an unfollow. This is the one place other features hook in to drop cached results.
      */
     public static void visibilityChanged() {
-        // TODO(Member 7): call ChartCache.invalidateAll() here once it is merged.
+        com.melo.explore.ChartCache.invalidateAll();
     }
 
     /**

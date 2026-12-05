@@ -12,7 +12,7 @@ import com.melo.model.Song;
 import com.melo.social.ConnectionSource;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
+import com.melo.db.Database;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -36,11 +36,11 @@ class ItemDAOTest {
 
     private ConnectionSource testDb() {
         String url = System.getenv("MELO_DB_URL");
-        assumeTrue(url != null && url.contains("/melo_test"),
+        assumeTrue(url != null && url.matches("jdbc:mysql://[^/?#]+/melo_test(?:\\?.*)?"),
                 "Set MELO_DB_URL to the melo_test database to run database tests.");
         String user = System.getenv("MELO_DB_USER");
         String password = System.getenv("MELO_DB_PASSWORD");
-        source = () -> DriverManager.getConnection(url, user, password);
+        source = () -> Database.getConnection(url, user, password);
         return source;
     }
 

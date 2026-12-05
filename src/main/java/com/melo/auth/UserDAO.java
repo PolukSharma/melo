@@ -2,16 +2,15 @@ package com.melo.auth;
 
 import java.sql.*;
 import java.util.Optional;
+import com.melo.db.Database;
 
 /** Every query uses bound parameters. Each call closes its connection. */
 public final class UserDAO {
-    private final ConnectionFactory connections;
-    public UserDAO(ConnectionFactory connections) { this.connections = connections; }
 
     public record Credentials(User user, String passwordHash) {}
 
     public Optional<Credentials> findCredentials(String username) throws SQLException {
-        try (Connection c = connections.open(); PreparedStatement p = c.prepareStatement(
+        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(
                 "SELECT user_id, username, password_hash, is_public, created_at FROM users WHERE username = ?")) {
             p.setString(1, username);
             try (ResultSet r = p.executeQuery()) {
@@ -21,7 +20,7 @@ public final class UserDAO {
     }
 
     public Optional<User> findById(long userId) throws SQLException {
-        try (Connection c = connections.open(); PreparedStatement p = c.prepareStatement(
+        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(
                 "SELECT user_id, username, is_public, created_at FROM users WHERE user_id = ?")) {
             p.setLong(1, userId);
             try (ResultSet r = p.executeQuery()) { return r.next() ? Optional.of(readUser(r)) : Optional.empty(); }
@@ -29,7 +28,7 @@ public final class UserDAO {
     }
 
     public User create(String username, String passwordHash) throws SQLException {
-        try (Connection c = connections.open(); PreparedStatement p = c.prepareStatement(
+        try (Connection c = Database.getConnection(); PreparedStatement p = c.prepareStatement(
                 "INSERT INTO users (username, password_hash) VALUES (?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             p.setString(1, username); p.setString(2, passwordHash); p.executeUpdate();
             try (ResultSet keys = p.getGeneratedKeys()) {

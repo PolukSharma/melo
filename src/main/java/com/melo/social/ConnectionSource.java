@@ -1,7 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
@@ -14,26 +14,10 @@ public interface ConnectionSource {
     Connection get() throws SQLException;
 
     /**
-     * Connections from the MELO_DB_URL, MELO_DB_USER, and MELO_DB_PASSWORD environment variables
-     * described in the Deployment Document.
-     *
-     * <p>TODO(Member 8): replace with the shared com.melo.db.Database.getConnection() (pooled)
-     * once it is merged.
+     * Adapts the shared environment-configured factory for social, search,
+     * metadata refresh and Explore. Each caller owns and closes its connection.
      */
     static ConnectionSource fromEnvironment() {
-        try {
-            // Tomcat's DriverManager does not discover drivers inside WEB-INF/lib on its own.
-            Class.forName("com.mysql.cj.jdbc.Driver");
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("MySQL Connector/J is missing from the WAR.", e);
-        }
-        return () -> {
-            String url = System.getenv("MELO_DB_URL");
-            if (url == null || url.isBlank()) {
-                throw new SQLException("MELO_DB_URL is not set.");
-            }
-            return DriverManager.getConnection(url, System.getenv("MELO_DB_USER"),
-                    System.getenv("MELO_DB_PASSWORD"));
-        };
+        return Database::getConnection;
     }
 }

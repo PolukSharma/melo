@@ -3,7 +3,7 @@ package com.melo.social;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
+import com.melo.db.Database;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -31,11 +31,11 @@ final class TestDb {
     /** A connection source for melo_test, or skips the calling test when none is configured. */
     static ConnectionSource source() {
         String url = System.getenv("MELO_DB_URL");
-        assumeTrue(url != null && url.contains("/melo_test"),
+        assumeTrue(url != null && url.matches("jdbc:mysql://[^/?#]+/melo_test(?:\\?.*)?"),
                 "Set MELO_DB_URL to the melo_test database to run database tests.");
         String user = System.getenv("MELO_DB_USER");
         String password = System.getenv("MELO_DB_PASSWORD");
-        return () -> DriverManager.getConnection(url, user, password);
+        return () -> Database.getConnection(url, user, password);
     }
 
     /** Empties every Melo table so each test starts clean. */

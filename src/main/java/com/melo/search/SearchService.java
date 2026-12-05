@@ -49,10 +49,7 @@ public class SearchService {
     private final ItemDAO itemDao;
     private final RankedEntryDAO rankedEntryDAO;
 
-    /**
-     * TODO(Member 8): switch to com.melo.db.Database once it is merged (same stand-in that
-     * Member 5 and Member 7 use).
-     */
+    /** Uses the shared Database factory through the injectable ConnectionSource adapter. */
     public SearchService() {
         this(MusicBrainzClient.getDefault(), ConnectionSource.fromEnvironment(), new ItemDAO(),
                 new RankedEntryDAO());

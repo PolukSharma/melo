@@ -2,7 +2,7 @@
 
 Melo's login and registration pages are `login.html` and `register.html`. The Java package is `com.melo.auth`. On sign-in, Melo opens `ranking.html` when present and falls back to `account.html` during integration.
 
-Auth expects the shared MySQL `users` table with `user_id`, unique `username`, `password_hash`, `is_public`, and `created_at`. Use `MELO_DB_URL`, `MELO_DB_USER`, and `MELO_DB_PASSWORD` in the Tomcat process. Amelia can wire the shared pool by supplying its connection factory to `UserDAO`. The filter checks the signed-in session on protected routes. Backend features can retrieve the acting ID with `AuthContext.requireUserId(request)`. The session holds a `Long` under `userId`.
+Auth expects the shared MySQL `users` table with `user_id`, unique `username`, `password_hash`, `is_public`, and `created_at`. Use `MELO_DB_URL`, `MELO_DB_USER`, and `MELO_DB_PASSWORD` in the Tomcat process. `AccountsBootstrap` constructs `UserDAO` without arguments; `UserDAO` opens connections directly through `Database.getConnection()`. See `docs/database.md` for configuration. The filter checks the signed-in session on protected routes. Backend features can retrieve the acting ID with `AuthContext.requireUserId(request)`. The session holds a `Long` under `userId`.
 
 All routes below are relative to `/api/auth/`. The app uses the team's `{"ok":true,"data":{...}}` response and `{"ok":false,"error":{"code":"...","message":"..."}}` for errors.
 

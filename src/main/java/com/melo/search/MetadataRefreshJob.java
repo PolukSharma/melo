@@ -43,7 +43,7 @@ public final class MetadataRefreshJob implements Runnable {
     private final ItemDAO itemDao;
     private final long pauseMillis;
 
-    /** TODO(Member 8): switch to com.melo.db.Database once it is merged. */
+    /** Uses the shared Database factory through ConnectionSource. */
     public MetadataRefreshJob() {
         this(MusicBrainzClient.getDefault(), ConnectionSource.fromEnvironment(), new ItemDAO(),
                 PAUSE_MILLIS);

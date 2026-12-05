@@ -89,11 +89,11 @@ attribution. `item` has the fields shown above, which `ranking.js` already reads
   track_count INT NULL
   ```
   Member 5's `TestDb` needs no change. MySQL 8.0.19 or later (the upsert uses an `AS new` alias).
-- Lifecycle listener: `MetadataRefreshJob.start()` on startup and `MetadataRefreshJob.stop()` on
-  shutdown, next to `ChartRefreshJob`. First run 5 minutes after startup, then every 6 hours. It
+- `JobsBootstrap` calls `MetadataRefreshJob.start()` on startup and `MetadataRefreshJob.stop()` on
+  shutdown, alongside `ChartRefreshJob`. First run 5 minutes after startup, then 6 hours after each pass. It
   writes only to `items` and leaves every other MusicBrainz slot free for searches.
-- When `com.melo.db.Database` merges, change the no-argument constructors of `SearchService` and
-  `MetadataRefreshJob` (one line each). They use Member 5's `ConnectionSource` until then.
+- `SearchService` and `MetadataRefreshJob` now use `com.melo.db.Database` through the existing
+  `ConnectionSource` adapter. No constructor change is needed.
 - Environment: `MELO_DB_URL`, `MELO_DB_USER`, `MELO_DB_PASSWORD`, `MELO_MB_USER_AGENT` (Deployment Step 5).
 
 ## Other handoffs
