@@ -6,8 +6,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     navigation.innerHTML = `
+        <a class="skip" href="#main-content">Skip to content</a>
         <nav class="navbar" aria-label="Main navigation">
-            <a class="logo" href="ranking.html">melo.</a>
+          <div class="nav-inner">
+            <a class="logo" href="ranking.html" aria-label="Melo home"><span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>melo</span></a>
 
             <div class="nav-links">
                 <a class="nav-link" href="ranking.html">Ranking</a>
@@ -22,6 +24,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     Log out
                 </button>
             </div>
+          </div>
         </nav>
     `;
 

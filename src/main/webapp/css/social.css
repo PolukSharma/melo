@@ -1,6 +1,6 @@
 /*
  * Profile and Friends pages (Member 5). Layout, panels, buttons, inputs, focus outlines, and the
- * mobile bottom navigation come from Member 4's css/shared.css (.container, .panel, .btn).
+ * navigation come from Member 4's css/shared.css (.container, .panel, .btn).
  * This file only styles what is specific to profiles and social features, using shared.css
  * variables; the fallbacks are the same values, for pages opened before shared.css loads.
  */
@@ -8,10 +8,12 @@
 .profile-page .panel h2,
 .friends-page .panel h2 {
     margin-bottom: 12px;
-    font-size: 1.15rem;
+    font-size: 21px;
 }
 
 /* Header */
+
+.profile-header { margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
 
 .profile-title-row {
     display: flex;
@@ -22,16 +24,19 @@
 
 .profile-name {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: clamp(32px, 4vw, 44px);
+    line-height: 1.15;
+    letter-spacing: -1.4px;
+    font-weight: 650;
     overflow-wrap: anywhere;
 }
 
 .profile-badge {
     padding: 2px 10px;
-    border: 1px solid var(--muted, #b0b0bf);
+    border: 1px solid var(--muted, #626c64);
     border-radius: 999px;
     font-size: 0.85rem;
-    color: var(--muted, #b0b0bf);
+    color: var(--muted, #626c64);
 }
 
 .profile-counts {
@@ -45,7 +50,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--text, #f5f5f7);
+    color: var(--text, #18241d);
 }
 
 button.profile-count {
@@ -54,7 +59,7 @@ button.profile-count {
 }
 
 button.profile-count:hover {
-    color: var(--primary, #a78bfa);
+    color: var(--primary, #18241d);
 }
 
 .profile-actions {
@@ -75,7 +80,7 @@ button.profile-count:hover {
 .social-follow-btn {
     min-height: 44px;
     padding: 8px 16px;
-    border: 1px solid var(--primary, #a78bfa);
+    border: 1px solid var(--primary, #18241d);
     border-radius: 8px;
     font-weight: 600;
 }
@@ -83,15 +88,15 @@ button.profile-count:hover {
 .profile-tab[aria-pressed="true"],
 .profile-privacy-toggle[aria-pressed="true"],
 .social-follow-btn[aria-pressed="false"] {
-    background: var(--primary, #a78bfa);
-    color: #121218;
+    background: var(--primary, #18241d);
+    color: var(--on-primary, #ffffff);
 }
 
 .profile-tab[aria-pressed="false"],
 .profile-privacy-toggle[aria-pressed="false"],
 .social-follow-btn[aria-pressed="true"] {
-    background: var(--surface, #1c1c26);
-    color: var(--primary, #a78bfa);
+    background: var(--surface, #ffffff);
+    color: var(--primary, #18241d);
 }
 
 .profile-tabs {
@@ -118,7 +123,7 @@ button.profile-count:hover {
     flex: 1;
     min-width: 0;
     /* A visible boundary for the field (WCAG 1.4.11), on top of shared.css input styles. */
-    border-color: var(--muted, #b0b0bf);
+    border-color: var(--muted, #626c64);
 }
 
 .profile-privacy {
@@ -138,7 +143,7 @@ button.profile-count:hover {
 .social-hint {
     margin: 6px 0 0;
     font-size: 0.9rem;
-    color: var(--muted, #b0b0bf);
+    color: var(--muted, #626c64);
 }
 
 /* Loading, empty, error, and success states */
@@ -153,16 +158,16 @@ button.profile-count:hover {
 
 .social-status--loading,
 .social-status--empty {
-    color: var(--muted, #b0b0bf);
+    color: var(--muted, #626c64);
 }
 
 .social-status--error {
-    color: var(--danger, #f87171);
+    color: var(--danger, #a52b23);
     font-weight: 600;
 }
 
 .social-status--success {
-    color: var(--success, #4ade80);
+    color: var(--success, #3b651f);
 }
 
 /* Ranked lists and user lists */
@@ -179,7 +184,7 @@ button.profile-count:hover {
     align-items: center;
     gap: 12px;
     padding: 8px 0;
-    border-bottom: 1px solid var(--border, #353543);
+    border-bottom: 1px solid var(--border, #d8ded6);
 }
 
 .profile-rank-number {
@@ -198,7 +203,7 @@ button.profile-count:hover {
 
 .social-cover--empty {
     display: inline-block;
-    background: var(--surface-hover, #292936);
+    background: var(--surface-hover, #edf2e7);
 }
 
 .profile-rank-text {
@@ -215,7 +220,7 @@ button.profile-count:hover {
 
 .profile-rank-artist,
 .profile-compare-artist {
-    color: var(--muted, #b0b0bf);
+    color: var(--muted, #626c64);
     overflow-wrap: break-word;
 }
 
@@ -225,11 +230,11 @@ button.profile-count:hover {
     justify-content: space-between;
     gap: 12px;
     min-height: 56px;
-    border-bottom: 1px solid var(--border, #353543);
+    border-bottom: 1px solid var(--border, #d8ded6);
 }
 
 .social-user-link {
-    color: var(--primary, #a78bfa);
+    color: var(--primary, #18241d);
     font-weight: 600;
     text-decoration: underline;
     overflow-wrap: anywhere;
@@ -252,7 +257,7 @@ button.profile-count:hover {
 .profile-compare-table th,
 .profile-compare-table td {
     padding: 8px 4px;
-    border-bottom: 1px solid var(--border, #353543);
+    border-bottom: 1px solid var(--border, #d8ded6);
     text-align: left;
     vertical-align: middle;
 }
@@ -285,7 +290,7 @@ button.profile-count:hover {
 }
 
 .social-attribution a {
-    color: var(--primary, #a78bfa);
+    color: var(--primary, #18241d);
     text-decoration: underline;
 }
 

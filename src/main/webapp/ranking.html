@@ -19,42 +19,19 @@
 
     <div id="navigation"></div>
 
-    <main class="container">
+    <main id="main-content" tabindex="-1" class="container">
 
-        <header>
-            <h1>My Rankings</h1>
-            <p class="muted">
-                Discover music. Compare your favorites.
-                Make your rankings your own.
-            </p>
+        <header class="page-heading">
+            <div class="page-heading-copy">
+                <p class="page-kicker">Your taste. Your order.</p>
+                <h1>Your music, in order.</h1>
+                <p class="page-description">Find a song or album. Decide where it belongs.</p>
+            </div>
+            <div class="page-record" aria-hidden="true"></div>
         </header>
 
-        <section class="panel">
-            <h2>Find Music</h2>
-
-            <form id="searchForm">
-                <label for="searchInput">
-                    Search songs, albums, or artists
-                </label>
-
-                <div class="search-bar">
-                    <input type="search"
-                           id="searchInput"
-                           placeholder="Search for music..."
-                           required>
-
-                    <button class="btn btn-primary" type="submit">
-                        Search
-                    </button>
-                </div>
-            </form>
-
-            <p id="searchMessage" class="muted" role="status"></p>
-
-            <div id="searchResults" class="music-grid"></div>
-        </section>
-
-        <section id="tierPanel" class="panel" hidden>
+        <div class="ranking-workspace">
+        <section id="tierPanel" class="panel ranking-comparison" hidden>
 
             <h2>How do you feel about this item?</h2>
 
@@ -86,7 +63,7 @@
 
         </section>
 
-        <section id="comparisonPanel" class="panel" hidden>
+        <section id="comparisonPanel" class="panel ranking-comparison" hidden>
 
             <h2>Which do you prefer?</h2>
 
@@ -125,10 +102,36 @@
 
         </section>
 
-        <section class="panel">
+        <section class="panel ranking-search">
+            <h2>Find music</h2>
 
+            <form id="searchForm">
+                <label for="searchInput">
+                    Search songs, albums, or artists
+                </label>
+
+                <div class="search-bar">
+                    <input type="search"
+                           id="searchInput"
+                           placeholder="Search for music..."
+                           required>
+
+                    <button class="btn btn-primary" type="submit">
+                        Search
+                    </button>
+                </div>
+            </form>
+
+            <p id="searchMessage" class="muted" role="status"></p>
+
+            <div id="searchResults" class="music-grid"></div>
+            <p class="catalog-credit muted">Music data from <a href="https://musicbrainz.org">MusicBrainz</a>.
+                Cover art from the <a href="https://coverartarchive.org">Cover Art Archive</a>.</p>
+        </section>
+
+        <section class="panel ranking-collection">
             <div class="section-heading">
-                <h2>Your Ranked Music</h2>
+                <h2>Your rankings</h2>
                 <span id="rankCount" class="muted"></span>
                 <button id="refreshRankings" class="btn btn-secondary" type="button">Refresh rankings</button>
             </div>
@@ -155,9 +158,8 @@
 
         </section>
 
-        <section class="panel">
-
-            <h2>Your Personalized Playlist</h2>
+        <section class="panel ranking-playlist">
+            <h2>Keep your favorites close.</h2>
 
             <p class="muted">
                 View your favorite songs in ranking order.
@@ -169,6 +171,7 @@
 
         </section>
 
+        </div>
     </main>
 
 </body>

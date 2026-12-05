@@ -58,7 +58,7 @@
 
 .explore-toggle__btn[aria-pressed="true"] {
     background: var(--primary);
-    color: #121218;
+    color: var(--on-primary, #ffffff);
     font-weight: 600;
 }
 
@@ -80,7 +80,7 @@
 .explore-card {
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--background);
+    background: var(--surface);
     overflow: hidden;
 }
 
@@ -110,7 +110,7 @@
 }
 
 .explore-card__body {
-    padding: 12px;
+    padding: 16px;
 }
 
 .explore-card__rank {

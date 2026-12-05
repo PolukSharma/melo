@@ -1,17 +1,16 @@
-# Keith integration update
+# Melo green UI update
 
-Your existing Tomcat environment variables stay unchanged.
+This is the complete ranking-integrated project with the signed-in design matched to login.
+Start with docs/ui-refresh.md for applying the UI-only patch or using this full ZIP in a fresh folder.
 
-1. Apply the accompanying patch from the root of your existing Git checkout (first use git apply
-   --check). Or import the complete ZIP into a fresh project folder.
-2. If copying over an existing folder, delete src/main/java/com/melo/social/ConnectionSource.java.
-   A file copy does not remove deleted source files.
-3. On your existing original four-table database, run database/migrations/001_feed.sql ONCE.
-   This adds the two feed tables and an index; existing rows are preserved. Do not also run the
-   fresh-install schema. Details and the MySQL command are in docs/database.md.
-4. Run mvn test with a separate melo_test configuration, then mvn package.
-5. Restart your existing Tomcat launch. Check Friends and the taste-match log after one minute.
+Keep your existing Tomcat environment settings. This refresh has no new SQL changes. If the prior
+ranking integration is not yet deployed, apply its database/migrations/002_ranking.sql once before
+using the ranking pages; 001_feed.sql is needed first only when Keith's two tables do not yet exist.
+Fresh databases use the full schema instead of the migrations.
 
-The feed can be empty until the ranking author connects ranking writes to RankEventDAO on the
-same transaction. Surpreet's ranking/playlist UI is intentionally deferred to your next merge.
-See docs/keith-integration.md and docs/verification.md for changes and validation limits.
+Signed-in pages share the green/lime/cream identity and navigation. Registration/login keep their
+original design. Existing menu links, search, comparison, ranking, follow, feed and playlist APIs
+are preserved. The application remains plain HTML/CSS/JavaScript with no frontend build step.
+
+See docs/data-flow.md for where data comes from. The schema creates empty tables: searches cache
+MusicBrainz metadata, user actions create accounts/follows/rankings, and derived pages read those rows.

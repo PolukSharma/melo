@@ -3,26 +3,32 @@
 .playlist-header {
     display: flex;
     align-items: center;
-    gap: 30px;
-    background: linear-gradient(
-        135deg,
-        #39285c,
-        var(--surface)
-    );
-    padding: 30px;
+    gap: 36px;
+    padding: 0 0 36px;
+    margin-bottom: 32px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
 }
-
 .playlist-icon {
-    width: 180px;
-    height: 180px;
+    width: 156px;
+    height: 156px;
+    position: relative;
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #7053b5;
-    border-radius: 12px;
-    font-size: 85px;
-    color: white;
+    border: 1px solid #39443b;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, #18241d 0 7px, #344638 8px 9px);
+    font-size: 0;
+    color: transparent;
+}
+.playlist-icon::after {
+    content: '';
+    position: absolute;
+    inset: 50px;
+    border: 15px solid var(--lime);
+    border-radius: 50%;
+    background: var(--ink);
 }
 
 .playlist-heading {
@@ -31,7 +37,7 @@
 }
 
 .playlist-heading h1 {
-    font-size: 42px;
+    font-size: clamp(34px, 4vw, 48px);
     margin: 8px 0 12px;
 }
 
@@ -39,7 +45,7 @@
     font-size: 12px;
     font-weight: bold;
     letter-spacing: 1px;
-    color: var(--primary-hover);
+    color: #47623a;
 }
 
 .playlist-heading .btn {
@@ -149,7 +155,7 @@
 }
 
 .playlist-tier.okay {
-    color: #facc15;
+    color: #806118;
 }
 
 .playlist-tier.disliked {
@@ -183,15 +189,17 @@
 @media (max-width: 700px) {
 
     .playlist-header {
-        padding: 20px;
-        gap: 20px;
+        padding: 0 0 28px;
+        gap: 24px;
     }
 
     .playlist-icon {
         width: 120px;
         height: 120px;
-        font-size: 60px;
+        font-size: 0;
     }
+
+    .playlist-icon::after { inset: 38px; border-width: 12px; }
 
     .playlist-heading h1 {
         font-size: 30px;
@@ -214,15 +222,14 @@
 
 @media (max-width: 480px) {
 
-    .playlist-header {
-        flex-direction: column;
-        text-align: center;
-    }
+    .playlist-header { align-items: flex-start; gap: 20px; }
 
     .playlist-icon {
-        width: 150px;
-        height: 150px;
+        width: 82px;
+        height: 82px;
     }
+
+    .playlist-icon::after { inset: 26px; border-width: 8px; }
 
     .playlist-cover {
         width: 42px;
