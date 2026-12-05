@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Rankings | Melo</title>
+
+    <link rel="stylesheet" href="css/shared.css">
+    <link rel="stylesheet" href="css/ranking.css">
+
+    <script src="js/navigation.js" defer></script>
+    <script src="js/ranking.js" defer></script>
+    <script src="js/comparison.js" defer></script>
+</head>
+
+<body>
+
+    <div id="navigation"></div>
+
+    <main class="container">
+
+        <header>
+            <h1>My Rankings</h1>
+            <p class="muted">
+                Discover music. Compare your favorites.
+                Make your rankings your own.
+            </p>
+        </header>
+
+        <section class="panel">
+            <h2>Find Music</h2>
+
+            <form id="searchForm">
+                <label for="searchInput">
+                    Search songs, albums, or artists
+                </label>
+
+                <div class="search-bar">
+                    <input type="search"
+                           id="searchInput"
+                           placeholder="Search for music..."
+                           required>
+
+                    <button class="btn btn-primary" type="submit">
+                        Search
+                    </button>
+                </div>
+            </form>
+
+            <p id="searchMessage" class="muted" role="status"></p>
+
+            <div id="searchResults" class="music-grid"></div>
+        </section>
+
+        <section id="tierPanel" class="panel" hidden>
+
+            <h2>How do you feel about this item?</h2>
+
+            <div id="selectedItem"></div>
+
+            <div class="tier-buttons">
+
+                <button class="btn tier-liked"
+                        onclick="selectTier('liked')">
+                    Liked
+                </button>
+
+                <button class="btn tier-okay"
+                        onclick="selectTier('okay')">
+                    Okay
+                </button>
+
+                <button class="btn tier-disliked"
+                        onclick="selectTier('disliked')">
+                    Disliked
+                </button>
+
+            </div>
+
+            <button class="btn btn-secondary"
+                    onclick="cancelRanking()">
+                Cancel
+            </button>
+
+        </section>
+
+        <section id="comparisonPanel" class="panel" hidden>
+
+            <h2>Which do you prefer?</h2>
+
+            <p id="comparisonProgress"
+               class="muted"
+               role="status"></p>
+
+            <div class="comparison-grid">
+
+                <div id="newItemCard"
+                     class="comparison-card"></div>
+
+                <div id="otherItemCard"
+                     class="comparison-card"></div>
+
+            </div>
+
+            <div class="comparison-actions">
+
+                <button class="btn btn-secondary"
+                        onclick="answerComparison('tie')">
+                    Tie
+                </button>
+
+                <button class="btn btn-secondary"
+                        onclick="skipComparison()">
+                    Skip
+                </button>
+
+                <button class="btn btn-danger"
+                        onclick="cancelRanking()">
+                    Cancel
+                </button>
+
+            </div>
+
+        </section>
+
+        <section class="panel">
+
+            <div class="section-heading">
+                <h2>Your Ranked Music</h2>
+                <span id="rankCount" class="muted"></span>
+            </div>
+
+            <div class="filter-buttons">
+
+                <button id="songsButton"
+                        class="btn btn-primary"
+                        aria-pressed="true">
+                    Songs
+                </button>
+
+                <button id="albumsButton"
+                        class="btn btn-secondary"
+                        aria-pressed="false">
+                    Albums
+                </button>
+
+            </div>
+
+            <p id="rankingMessage" role="status"></p>
+
+            <div id="rankedList"></div>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>Your Personalized Playlist</h2>
+
+            <p class="muted">
+                View your favorite songs in ranking order.
+            </p>
+
+            <a href="playlist.html" class="btn btn-primary">
+                View Playlist
+            </a>
+
+        </section>
+
+    </main>
+
+</body>
+</html>
