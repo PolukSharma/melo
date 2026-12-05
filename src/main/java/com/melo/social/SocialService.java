@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.ranking.RankedEntryDAO;
+import com.melo.ranking.RankedEntryDAO.SharedListItem;
 import com.melo.social.SocialModels.Comparison;
 import com.melo.social.SocialModels.FollowResult;
 import com.melo.social.SocialModels.ProfileUser;
@@ -21,15 +23,22 @@ public class SocialService {
     private final ConnectionSource connections;
     private final FollowDAO followDAO;
     private final ProfileDAO profileDAO;
+    private final RankedEntryDAO rankedEntryDAO;
 
     public SocialService(ConnectionSource connections) {
-        this(connections, new FollowDAO(), new ProfileDAO());
+        this(connections, new FollowDAO(), new ProfileDAO(), new RankedEntryDAO());
     }
 
     SocialService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO) {
+        this(connections, followDAO, profileDAO, new RankedEntryDAO());
+    }
+
+    SocialService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO,
+            RankedEntryDAO rankedEntryDAO) {
         this.connections = connections;
         this.followDAO = followDAO;
         this.profileDAO = profileDAO;
+        this.rankedEntryDAO = rankedEntryDAO;
     }
 
     public List<UserSummary> searchUsers(long viewerId, String rawQuery)
@@ -88,8 +97,11 @@ public class SocialService {
             ProfileUser other = requireVisible(conn, viewerId, otherId);
             List<SharedItem> songs = new ArrayList<>();
             List<SharedItem> albums = new ArrayList<>();
-            for (SharedItem item : profileDAO.sharedItems(conn, viewerId, otherId)) {
-                ("song".equals(item.itemType()) ? songs : albums).add(item);
+            for (SharedListItem item : rankedEntryDAO.sharedItems(conn, viewerId, otherId)) {
+                SharedItem sharedItem = new SharedItem(item.itemId(), item.itemType(),
+                        item.title(), item.artistName(), item.releaseYear(), item.albumArtUrl(),
+                        item.myRank(), item.theirRank());
+                ("song".equals(item.itemType()) ? songs : albums).add(sharedItem);
             }
             boolean following = followDAO.exists(conn, viewerId, otherId);
             return new Comparison(new UserSummary(other.userId(), other.username(), following, false),

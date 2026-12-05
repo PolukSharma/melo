@@ -6,6 +6,7 @@ import com.melo.model.ItemType;
 import com.melo.music.MusicBrainzClient;
 import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
+import com.melo.ranking.RankedEntryDAO;
 import com.melo.social.ConnectionSource;
 
 import java.sql.Connection;
@@ -46,19 +47,27 @@ public class SearchService {
     private final MusicSource source;
     private final ConnectionSource connections;
     private final ItemDAO itemDao;
+    private final RankedEntryDAO rankedEntryDAO;
 
     /**
      * TODO(Member 8): switch to com.melo.db.Database once it is merged (same stand-in that
      * Member 5 and Member 7 use).
      */
     public SearchService() {
-        this(MusicBrainzClient.getDefault(), ConnectionSource.fromEnvironment(), new ItemDAO());
+        this(MusicBrainzClient.getDefault(), ConnectionSource.fromEnvironment(), new ItemDAO(),
+                new RankedEntryDAO());
     }
 
     public SearchService(MusicSource source, ConnectionSource connections, ItemDAO itemDao) {
+        this(source, connections, itemDao, new RankedEntryDAO());
+    }
+
+    public SearchService(MusicSource source, ConnectionSource connections, ItemDAO itemDao,
+            RankedEntryDAO rankedEntryDAO) {
         this.source = source;
         this.connections = connections;
         this.itemDao = itemDao;
+        this.rankedEntryDAO = rankedEntryDAO;
     }
 
     /**
@@ -99,7 +108,8 @@ public class SearchService {
                     }
                 }
             }
-            ranked = itemDao.rankedByUser(conn, userId, found.stream().map(Item::getItemId).toList());
+            ranked = rankedEntryDAO.rankedByUser(conn, userId,
+                    found.stream().map(Item::getItemId).toList());
         }
         String message = !fromCache ? null : found.isEmpty() ? NOTHING_CACHED_MESSAGE : CACHED_MESSAGE;
         List<ItemJson> items = found.stream()
@@ -125,7 +135,7 @@ public class SearchService {
                 return Optional.empty();
             }
             item = found.get();
-            ranked = !itemDao.rankedByUser(conn, userId, List.of(itemId)).isEmpty();
+            ranked = !rankedEntryDAO.rankedByUser(conn, userId, List.of(itemId)).isEmpty();
         }
         if (needsTrackCount(item)) {
             item = fetchTrackCount(item);

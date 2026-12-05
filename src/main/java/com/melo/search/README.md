@@ -12,7 +12,8 @@ Music Data Acquisition, sections 3.6, 5, and 7. Owns TC-11 to TC-14 and TC-47 to
 | `com/melo/music/RateLimiter.java`, `MusicSourceException.java` | 1 request/second for all of Melo; busy vs. down |
 | `com/melo/search/SearchService.java` | Search with fallback, "Already ranked", item details |
 | `com/melo/search/SearchServlet.java`, `ItemServlet.java`, `SearchHttp.java` | Endpoints below, shared envelope |
-| `com/melo/search/ItemDAO.java` | Items SQL, plus the read-only "already ranked" query |
+| `com/melo/search/ItemDAO.java` | Items table SQL |
+| `com/melo/ranking/RankedEntryDAO.java` | Read-only ranked-entry lookup for "Already ranked" marks |
 | `com/melo/search/ItemJson.java` | API shape of one item |
 | `com/melo/search/MetadataRefreshJob.java` | Refreshes items older than 30 days every 6 hours |
 | `webapp/js/melo-search.js`, `css/search.css` | Search component that Member 4 embeds |
@@ -98,8 +99,8 @@ attribution. `item` has the fields shown above, which `ranking.js` already reads
 ## Other handoffs
 
 - **Member 3**: items from search are saved before a user adds them, so `startAdd` can take the
-  `itemId`. Call `new ItemDAO().findById(conn, itemId)` to show a pair. `ItemDAO.rankedByUser` reads
-  `ranked_entries` (read-only) for the "Already ranked" mark; move it to `RankedEntryDAO` if you prefer.
+  `itemId`. Call `new ItemDAO().findById(conn, itemId)` to show a pair. `RankedEntryDAO` owns the
+  read-only ranked-entry lookup used for "Already ranked" marks.
 - **Member 7**: `item.html?itemId=N` mounts `MeloCharts.mountItemStats` (average position) and
   `mountRatingChart`. Explore and Community Chart links already point there.
 - **Member 5 (optional)**: link profile and Compare rows to `item.html?itemId=N`.

@@ -1,5 +1,8 @@
 package com.melo.social;
 
+import com.melo.model.ItemType;
+import com.melo.ranking.RankedEntryDAO;
+import com.melo.ranking.RankedEntryDAO.RankedListItem;
 import com.melo.social.SocialModels.Profile;
 import com.melo.social.SocialModels.ProfileUser;
 import com.melo.social.SocialModels.RankedItem;
@@ -19,15 +22,22 @@ public class ProfileService {
     private final ConnectionSource connections;
     private final FollowDAO followDAO;
     private final ProfileDAO profileDAO;
+    private final RankedEntryDAO rankedEntryDAO;
 
     public ProfileService(ConnectionSource connections) {
-        this(connections, new FollowDAO(), new ProfileDAO());
+        this(connections, new FollowDAO(), new ProfileDAO(), new RankedEntryDAO());
     }
 
     ProfileService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO) {
+        this(connections, followDAO, profileDAO, new RankedEntryDAO());
+    }
+
+    ProfileService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO,
+            RankedEntryDAO rankedEntryDAO) {
         this.connections = connections;
         this.followDAO = followDAO;
         this.profileDAO = profileDAO;
+        this.rankedEntryDAO = rankedEntryDAO;
     }
 
     public Profile getProfile(long viewerId, long userId) throws SocialException, SQLException {
@@ -45,7 +55,10 @@ public class ProfileService {
             if (!owner.canViewRankings()) {
                 throw SocialException.forbidden(SocialService.PRIVATE_MESSAGE);
             }
-            return profileDAO.rankedList(conn, viewerId, ownerId, itemType);
+            return rankedEntryDAO.rankedList(conn, viewerId, ownerId,
+                    ItemType.fromDbValue(itemType)).stream()
+                    .map(ProfileService::toRankedItem)
+                    .toList();
         }
     }
 
@@ -88,5 +101,10 @@ public class ProfileService {
             throws SocialException, SQLException {
         return profileDAO.findUser(conn, userId)
                 .orElseThrow(() -> SocialException.notFound("That user does not exist."));
+    }
+
+    private static RankedItem toRankedItem(RankedListItem item) {
+        return new RankedItem(item.rank(), item.itemId(), item.itemType(), item.title(),
+                item.artistName(), item.releaseYear(), item.albumArtUrl());
     }
 }

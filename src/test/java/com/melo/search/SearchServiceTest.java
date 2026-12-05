@@ -12,6 +12,7 @@ import com.melo.model.Song;
 import com.melo.music.MusicSourceException;
 import com.melo.music.MusicSourceException.Reason;
 import com.melo.search.SearchFakes.FakeItemDAO;
+import com.melo.search.SearchFakes.FakeRankedEntryDAO;
 import com.melo.search.SearchFakes.FakeSource;
 import com.melo.search.SearchService.SearchResult;
 
@@ -27,8 +28,10 @@ class SearchServiceTest {
 
     private final FakeSource source = new FakeSource();
     private final FakeItemDAO dao = new FakeItemDAO();
-    // The fake DAO ignores the connection, and try-with-resources accepts null.
-    private final SearchService service = new SearchService(source, () -> null, dao);
+    private final FakeRankedEntryDAO rankedEntryDAO = new FakeRankedEntryDAO();
+    // Both fakes ignore the connection, and try-with-resources accepts null.
+    private final SearchService service =
+            new SearchService(source, () -> null, dao, rankedEntryDAO);
 
     @Test
     @DisplayName("TC-11: a search returns songs and albums with title, artist, cover, and year")
@@ -63,7 +66,7 @@ class SearchServiceTest {
     @DisplayName("TC-12: results already in the user's list are marked Already ranked")
     void resultsInTheUsersListAreMarkedAlreadyRanked() throws Exception {
         long ranked = dao.add(song("s1", "Creep")).getItemId();
-        dao.rankedIds.add(ranked);
+        rankedEntryDAO.rankedIds.add(ranked);
         source.songs = List.of(song("s1", "Creep"), song("s2", "Karma Police"));
 
         List<ItemJson> items = service.search(USER, "radiohead", "song").items();
@@ -177,7 +180,7 @@ class SearchServiceTest {
     void itemPageMarksAnItemTheUserAlreadyRanked() throws Exception {
         long id = dao.add(song("s1", "Creep")).getItemId();
         assertFalse(service.getItem(USER, id).orElseThrow().alreadyRanked());
-        dao.rankedIds.add(id);
+        rankedEntryDAO.rankedIds.add(id);
         assertTrue(service.getItem(USER, id).orElseThrow().alreadyRanked());
         assertEquals(0, source.calls, "songs are served from the catalog");
     }

@@ -11,7 +11,8 @@ Review pair: Member 1. Owns TC-33, TC-34, TC-39, and the profile/edit checks.
 | `.../SocialService.java`, `SocialServlet.java` | Search, follow/unfollow, follower lists, Compare |
 | `.../ProfileService.java`, `ProfileServlet.java` | Profile header, ranked lists, username edit, privacy |
 | `.../FollowDAO.java` | SQL for `follows` |
-| `.../ProfileDAO.java` | Temporary home for `users` / `ranked_entries` reads (see handoffs) |
+| `.../ProfileDAO.java` | Temporary home for `users` reads and edits |
+| `.../RankedEntryDAO.java` | Ranked-list and shared-item reads, including list visibility checks |
 | `.../SocialHttp.java` | Session check, JSON envelope, body parsing for the two servlets |
 | `.../ConnectionSource.java` | Where connections come from (one method to swap for Member 8's helper) |
 | `.../SocialModels.java`, `SocialException.java` | JSON shapes and user-safe errors |
@@ -106,8 +107,8 @@ Each item below is a small, local change. No other file of mine needs restructur
   - Keep `SocialRules.normalizeUsername` in step with registration validation.
   - Frontend: `social-api.js` `request()` already redirects to `login.html` on 401; swap it for
     your shared helper if you write one.
-- **Member 3 (ranking)**: move `rankedList` and `sharedItems` from `ProfileDAO` into
-  `RankedEntryDAO`, keeping the `VisibilityPolicy.VISIBLE_OWNER_SQL` condition.
+- **Member 3 (ranking)**: ranked-list and shared-item SQL now lives in `RankedEntryDAO`, with
+  `VisibilityPolicy.VISIBLE_OWNER_SQL` applied to other users' data.
 - **Member 4 (shared UI)**: nothing to do. `profile.html` and `friends.html` already use your
   branch's conventions: `css/shared.css`, `<div id="navigation">` with `js/navigation.js`, and the
   `.container`, `.panel`, `.btn btn-primary`, `.btn btn-secondary` classes. `social.css` only
@@ -152,7 +153,7 @@ mvn test
 |---|---|
 | TC-33 search "jo", follow/unfollow | `SocialServiceTest`, `ProfileDAOTest`, `FollowDAOTest` |
 | TC-34 self-follow rejected; no Follow button on own profile | `FollowDAOTest`, `SocialServiceTest`, `ProfileServiceTest` (`isSelf`) |
-| TC-39 private hidden immediately; Compare positions | `ProfileServiceTest`, `ProfileDAOTest`, `SocialServiceTest`, `VisibilityPolicyTest` |
+| TC-39 private hidden immediately; Compare positions | `ProfileServiceTest`, `RankedEntryDAOTest`, `SocialServiceTest`, `VisibilityPolicyTest` |
 | Profiles: edits persist, counts accurate | `ProfileServiceTest` |
 
 ## Open questions

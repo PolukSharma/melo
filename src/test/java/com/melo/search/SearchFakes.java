@@ -6,6 +6,7 @@ import com.melo.model.ItemType;
 import com.melo.model.Song;
 import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
+import com.melo.ranking.RankedEntryDAO;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -83,7 +84,6 @@ final class SearchFakes {
     /** Rows keyed like the real unique key (type plus external ID). Ignores the connection. */
     static final class FakeItemDAO extends ItemDAO {
         final Map<String, Item> rows = new LinkedHashMap<>();
-        final Set<Long> rankedIds = new HashSet<>();
         final Set<Long> staleIds = new HashSet<>();
         final List<Item> upserted = new ArrayList<>();
         final List<Long> markedRefreshed = new ArrayList<>();
@@ -120,13 +120,6 @@ final class SearchFakes {
         }
 
         @Override
-        public Set<Long> rankedByUser(Connection conn, long userId, List<Long> itemIds) {
-            Set<Long> ranked = new HashSet<>(itemIds);
-            ranked.retainAll(rankedIds);
-            return ranked;
-        }
-
-        @Override
         public List<Item> findStale(Connection conn, int maxAgeDays, int limit) throws SQLException {
             if (failFindStale) {
                 throw new SQLException("database is down");
@@ -141,6 +134,17 @@ final class SearchFakes {
 
         private static String key(Item item) {
             return item.getItemType().dbValue() + ":" + item.getExternalId();
+        }
+    }
+
+    static final class FakeRankedEntryDAO extends RankedEntryDAO {
+        final Set<Long> rankedIds = new HashSet<>();
+
+        @Override
+        public Set<Long> rankedByUser(Connection conn, long userId, List<Long> itemIds) {
+            Set<Long> ranked = new HashSet<>(itemIds);
+            ranked.retainAll(rankedIds);
+            return ranked;
         }
     }
 }
