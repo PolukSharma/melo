@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
 import com.google.gson.JsonObject;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -27,7 +29,7 @@ public class ProfileServlet extends HttpServlet {
 
     @Override
     public void init() {
-        service = new ProfileService(ConnectionSource.fromEnvironment());
+        service = new ProfileService(new Database());
     }
 
     @Override

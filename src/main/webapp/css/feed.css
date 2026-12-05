@@ -1,0 +1,112 @@
+/*
+ * Friends page activity feed (Member 6). Layout, panels, and buttons come from Member 4's
+ * css/shared.css; loading/empty/error text reuses Member 5's .social-status classes. This file
+ * styles only the feed, with shared.css variables (the fallbacks are the same values).
+ */
+
+.feed-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+/* Toggle buttons: aria-pressed drives the look, as for the profile tabs. */
+.feed-tab {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--primary, #a78bfa);
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.feed-tab[aria-pressed="true"] {
+    background: var(--primary, #a78bfa);
+    color: #121218;
+}
+
+.feed-tab[aria-pressed="false"] {
+    background: var(--surface, #1c1c26);
+    color: var(--primary, #a78bfa);
+}
+
+/* Author display rules would otherwise beat the browser's [hidden] rule on these controls. */
+.feed-banner[hidden],
+.feed-more[hidden] {
+    display: none;
+}
+
+.feed-banner-region {
+    margin-bottom: 8px;
+}
+
+.feed-banner {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--primary, #a78bfa);
+    border-radius: 8px;
+    background: var(--surface-hover, #292936);
+    color: var(--text, #f5f5f7);
+    font-weight: 600;
+}
+
+.feed-banner:hover {
+    background: var(--surface, #1c1c26);
+}
+
+.feed-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.feed-event {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border, #353543);
+}
+
+.feed-event:focus-visible {
+    outline: 3px solid var(--primary, #a78bfa);
+    outline-offset: 2px;
+}
+
+.feed-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.feed-line {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.feed-title {
+    font-weight: 700;
+}
+
+.feed-time {
+    color: var(--muted, #b0b0bf);
+    font-size: 0.85rem;
+}
+
+.feed-more {
+    display: block;
+    min-height: 44px;
+    margin: 16px auto 0;
+}
+
+.feed-attribution {
+    margin: 16px 0 0;
+    color: var(--muted, #b0b0bf);
+    font-size: 0.85rem;
+}
+
+.feed-link {
+    color: var(--primary, #a78bfa);
+    text-decoration: underline;
+}

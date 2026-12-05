@@ -1,0 +1,3 @@
+-- Implemented in database/schema.sql and database/schema_test.sql.
+-- For an existing four-table database, run database/migrations/001_feed.sql once.
+-- This historical proposal is now a pointer; do not run a second copy of the DDL.

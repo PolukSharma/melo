@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 class SocialServiceTest {
 
-    private ConnectionSource db;
+    private Database db;
     private SocialService service;
     private long alice;
     private long john;

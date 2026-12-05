@@ -26,7 +26,7 @@ import java.util.Optional;
  *
  * Returns 401 when no user is logged in. Same envelope and headers as SocialHttp.
  * TODO(Member 1): swap the inline session check for the shared authentication filter.
- * TODO(Member 8): swap the envelope writers for the shared JSON helper in com.melo.util.
+ * The JSON envelope matches the other feature APIs.
  */
 @WebServlet(urlPatterns = {
         "/api/explore", "/api/explore/item",

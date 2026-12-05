@@ -1,8 +1,6 @@
 package com.melo.social;
 
 import com.melo.social.SocialModels.ProfileUser;
-import com.melo.social.SocialModels.RankedItem;
-import com.melo.social.SocialModels.SharedItem;
 import com.melo.social.SocialModels.UserSummary;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -14,12 +12,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Profile reads and edits that Member 5 needs from tables owned by other members.
+ * User reads and edits that Member 5 needs from tables owned by other members.
  *
- * <p>This class is a proposal so profiles can be built and tested now. The user methods belong
- * in Member 1's UserDAO and the ranked-list methods in Member 3's RankedEntryDAO; once those
- * exist, move each method and delete this class. Every query that exposes another user's
- * ranked data applies {@link VisibilityPolicy#VISIBLE_OWNER_SQL}.
+ * <p>This is a temporary proposal until Member 1's UserDAO is available. Ranked-list queries live
+ * in {@code com.melo.ranking.RankedEntryDAO}.
  */
 public class ProfileDAO {
 
@@ -46,40 +42,6 @@ public class ProfileDAO {
     // TODO(Member 1): move to UserDAO.setPublic (AuthService.setPublic in the design).
     private static final String SET_PUBLIC =
             "UPDATE users SET is_public = ? WHERE user_id = ?";
-
-    // TODO(Member 3): move to RankedEntryDAO. Rank is computed per item type so it is correct
-    // whether positions are numbered per type or across both types.
-    private static final String RANKED_LIST =
-            "SELECT ROW_NUMBER() OVER (ORDER BY re.position, re.entry_id) AS item_rank,"
-                    + " i.item_id, i.item_type, i.title, i.artist_name, i.release_year,"
-                    + " i.album_art_url"
-                    + " FROM ranked_entries re"
-                    + " JOIN items i ON i.item_id = re.item_id"
-                    + " JOIN users u ON u.user_id = re.user_id"
-                    + " WHERE re.user_id = ? AND i.item_type = ? AND "
-                    + VisibilityPolicy.VISIBLE_OWNER_SQL
-                    + " ORDER BY re.position, re.entry_id";
-
-    // TODO(Member 3): move to RankedEntryDAO. The viewer's own list needs no visibility check;
-    // the other user's list does.
-    private static final String SHARED_ITEMS =
-            "WITH mine AS ("
-                    + " SELECT re.item_id, ROW_NUMBER() OVER ("
-                    + " PARTITION BY i.item_type ORDER BY re.position, re.entry_id) AS item_rank"
-                    + " FROM ranked_entries re JOIN items i ON i.item_id = re.item_id"
-                    + " WHERE re.user_id = ?),"
-                    + " theirs AS ("
-                    + " SELECT re.item_id, ROW_NUMBER() OVER ("
-                    + " PARTITION BY i.item_type ORDER BY re.position, re.entry_id) AS item_rank"
-                    + " FROM ranked_entries re JOIN items i ON i.item_id = re.item_id"
-                    + " JOIN users u ON u.user_id = re.user_id"
-                    + " WHERE re.user_id = ? AND " + VisibilityPolicy.VISIBLE_OWNER_SQL + ")"
-                    + " SELECT i.item_id, i.item_type, i.title, i.artist_name, i.release_year,"
-                    + " i.album_art_url, mine.item_rank AS my_rank, theirs.item_rank AS their_rank"
-                    + " FROM mine"
-                    + " JOIN theirs ON theirs.item_id = mine.item_id"
-                    + " JOIN items i ON i.item_id = mine.item_id"
-                    + " ORDER BY i.item_type, mine.item_rank";
 
     public Optional<ProfileUser> findUser(Connection conn, long userId) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(FIND_USER)) {
@@ -147,50 +109,4 @@ public class ProfileDAO {
         }
     }
 
-    /** The owner's list of one type, best first. Empty if the viewer may not see it. */
-    public List<RankedItem> rankedList(Connection conn, long viewerId, long ownerId,
-            String itemType) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(RANKED_LIST)) {
-            ps.setLong(1, ownerId);
-            ps.setString(2, itemType);
-            ps.setLong(3, viewerId);
-            ps.setLong(4, viewerId);
-            List<RankedItem> items = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    items.add(new RankedItem(rs.getInt("item_rank"), rs.getLong("item_id"),
-                            rs.getString("item_type"), rs.getString("title"),
-                            rs.getString("artist_name"), nullableInt(rs, "release_year"),
-                            rs.getString("album_art_url")));
-                }
-            }
-            return items;
-        }
-    }
-
-    /** Items both users ranked. Empty if the viewer may not see the other user's lists. */
-    public List<SharedItem> sharedItems(Connection conn, long viewerId, long otherId)
-            throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(SHARED_ITEMS)) {
-            ps.setLong(1, viewerId);
-            ps.setLong(2, otherId);
-            ps.setLong(3, viewerId);
-            ps.setLong(4, viewerId);
-            List<SharedItem> items = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    items.add(new SharedItem(rs.getLong("item_id"), rs.getString("item_type"),
-                            rs.getString("title"), rs.getString("artist_name"),
-                            nullableInt(rs, "release_year"), rs.getString("album_art_url"),
-                            rs.getInt("my_rank"), rs.getInt("their_rank")));
-                }
-            }
-            return items;
-        }
-    }
-
-    private static Integer nullableInt(ResultSet rs, String column) throws SQLException {
-        int value = rs.getInt(column);
-        return rs.wasNull() ? null : value;
-    }
 }

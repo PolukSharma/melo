@@ -1,5 +1,10 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
+import com.melo.model.ItemType;
+import com.melo.ranking.RankedEntryDAO;
+import com.melo.ranking.RankedEntryDAO.RankedListItem;
 import com.melo.social.SocialModels.Profile;
 import com.melo.social.SocialModels.ProfileUser;
 import com.melo.social.SocialModels.RankedItem;
@@ -16,22 +21,29 @@ import java.util.List;
  */
 public class ProfileService {
 
-    private final ConnectionSource connections;
+    private final Database database;
     private final FollowDAO followDAO;
     private final ProfileDAO profileDAO;
+    private final RankedEntryDAO rankedEntryDAO;
 
-    public ProfileService(ConnectionSource connections) {
-        this(connections, new FollowDAO(), new ProfileDAO());
+    public ProfileService(Database database) {
+        this(database, new FollowDAO(), new ProfileDAO(), new RankedEntryDAO());
     }
 
-    ProfileService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO) {
-        this.connections = connections;
+    ProfileService(Database database, FollowDAO followDAO, ProfileDAO profileDAO) {
+        this(database, followDAO, profileDAO, new RankedEntryDAO());
+    }
+
+    ProfileService(Database database, FollowDAO followDAO, ProfileDAO profileDAO,
+            RankedEntryDAO rankedEntryDAO) {
+        this.database = database;
         this.followDAO = followDAO;
         this.profileDAO = profileDAO;
+        this.rankedEntryDAO = rankedEntryDAO;
     }
 
     public Profile getProfile(long viewerId, long userId) throws SocialException, SQLException {
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             return loadProfile(conn, viewerId, userId);
         }
     }
@@ -40,12 +52,15 @@ public class ProfileService {
     public List<RankedItem> getRankings(long viewerId, long ownerId, String rawType)
             throws SocialException, SQLException {
         String itemType = SocialRules.parseItemType(rawType);
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             Profile owner = loadProfile(conn, viewerId, ownerId);
             if (!owner.canViewRankings()) {
                 throw SocialException.forbidden(SocialService.PRIVATE_MESSAGE);
             }
-            return profileDAO.rankedList(conn, viewerId, ownerId, itemType);
+            return rankedEntryDAO.rankedList(conn, viewerId, ownerId,
+                    ItemType.fromDbValue(itemType)).stream()
+                    .map(ProfileService::toRankedItem)
+                    .toList();
         }
     }
 
@@ -53,7 +68,7 @@ public class ProfileService {
     public Profile updateUsername(long userId, String rawUsername)
             throws SocialException, SQLException {
         String username = SocialRules.normalizeUsername(rawUsername);
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             requireUser(conn, userId);
             if (!profileDAO.updateUsername(conn, userId, username)) {
                 throw SocialException.conflict("That username is taken.");
@@ -65,7 +80,7 @@ public class ProfileService {
     /** Sets Public or Followers only. Takes effect on the next query, so immediately. */
     public Profile setVisibility(long userId, boolean isPublic)
             throws SocialException, SQLException {
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             if (!profileDAO.setPublic(conn, userId, isPublic)) {
                 throw SocialException.notFound("That user does not exist.");
             }
@@ -88,5 +103,10 @@ public class ProfileService {
             throws SocialException, SQLException {
         return profileDAO.findUser(conn, userId)
                 .orElseThrow(() -> SocialException.notFound("That user does not exist."));
+    }
+
+    private static RankedItem toRankedItem(RankedListItem item) {
+        return new RankedItem(item.rank(), item.itemId(), item.itemType(), item.title(),
+                item.artistName(), item.releaseYear(), item.albumArtUrl());
     }
 }

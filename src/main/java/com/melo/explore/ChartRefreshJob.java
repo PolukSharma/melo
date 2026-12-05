@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
  * Recalculates the public Community Charts every 15 minutes.
  * Friends charts are computed on demand and cached per viewer (ChartCache).
  *
- * Member 8 wires this into the application lifecycle listener:
+ * JobsBootstrap manages these calls through the application lifecycle:
  *   startup:  ChartRefreshJob.start();
  *   shutdown: ChartRefreshJob.stop();
  * It only reads from the database, so it never blocks users who are ranking.

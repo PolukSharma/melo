@@ -1,2 +1,20 @@
-/target/
+# Build output
+target/
+bin/
+*.class
+*.war
+
+# Local workspace and OS files
+.metadata/
 .DS_Store
+._*
+__MACOSX/
+*.log
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+setenv.sh
+setenv.bat
+*.launch

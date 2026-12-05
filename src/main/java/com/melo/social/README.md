@@ -11,9 +11,10 @@ Review pair: Member 1. Owns TC-33, TC-34, TC-39, and the profile/edit checks.
 | `.../SocialService.java`, `SocialServlet.java` | Search, follow/unfollow, follower lists, Compare |
 | `.../ProfileService.java`, `ProfileServlet.java` | Profile header, ranked lists, username edit, privacy |
 | `.../FollowDAO.java` | SQL for `follows` |
-| `.../ProfileDAO.java` | Temporary home for `users` / `ranked_entries` reads (see handoffs) |
+| `.../ProfileDAO.java` | Temporary home for `users` reads and edits |
+| `.../RankedEntryDAO.java` | Ranked-list and shared-item reads, including list visibility checks |
 | `.../SocialHttp.java` | Session check, JSON envelope, body parsing for the two servlets |
-| `.../ConnectionSource.java` | Where connections come from (one method to swap for Member 8's helper) |
+| `../db/Database.java` | Shared environment and explicit JDBC configuration |
 | `.../SocialModels.java`, `SocialException.java` | JSON shapes and user-safe errors |
 | `src/main/webapp/profile.html`, `friends.html` | Pages |
 | `src/main/webapp/js/social-api.js`, `profile.js`, `friends.js` | Page scripts (`window.MeloSocial` helpers) |
@@ -106,8 +107,8 @@ Each item below is a small, local change. No other file of mine needs restructur
   - Keep `SocialRules.normalizeUsername` in step with registration validation.
   - Frontend: `social-api.js` `request()` already redirects to `login.html` on 401; swap it for
     your shared helper if you write one.
-- **Member 3 (ranking)**: move `rankedList` and `sharedItems` from `ProfileDAO` into
-  `RankedEntryDAO`, keeping the `VisibilityPolicy.VISIBLE_OWNER_SQL` condition.
+- **Member 3 (ranking)**: ranked-list and shared-item SQL now lives in `RankedEntryDAO`, with
+  `VisibilityPolicy.VISIBLE_OWNER_SQL` applied to other users' data.
 - **Member 4 (shared UI)**: nothing to do. `profile.html` and `friends.html` already use your
   branch's conventions: `css/shared.css`, `<div id="navigation">` with `js/navigation.js`, and the
   `.container`, `.panel`, `.btn btn-primary`, `.btn btn-secondary` classes. `social.css` only
@@ -116,22 +117,20 @@ Each item below is a small, local change. No other file of mine needs restructur
   borders (`--border` on `--background`) are about 1.6:1, under the 3:1 WCAG asks for field
   boundaries; `social.css` raises it only on its own inputs. (CLAUDE.md still names
   `css/melo.css`; worth updating it to `shared.css`.)
-- **Member 6 (feed)**: `friends.html` has an empty `<div id="feed-root">` for the Following / For
-  You feed. For privacy, join the event owner as `users u` and add
-  `AND VisibilityPolicy.VISIBLE_OWNER_SQL`, binding the viewer ID twice.
-- **Member 7 (charts)**: put `ChartCache.invalidateAll()` inside
-  `VisibilityPolicy.visibilityChanged()`. It already runs after every follow, unfollow, and privacy
+- **Member 6 (feed)**: `friends.html` loads the Following / For You feed into `#feed-root`.
+  Feed queries use `VisibilityPolicy.VISIBLE_OWNER_SQL`, binding the viewer ID twice.
+- **Member 7 (charts)**: `VisibilityPolicy.visibilityChanged()` now calls
+  `ChartCache.invalidateAll()` after every follow, unfollow, and privacy
   change. Use `VISIBLE_OWNER_SQL` for the Friends/All scopes if you want the shared rule.
-- **Member 8 (database)**: replace the body of `ConnectionSource.fromEnvironment()` with
-  `Database::getConnection`. Note that under Tomcat the driver must be loaded explicitly
-  (`Class.forName("com.mysql.cj.jdbc.Driver")`) or `DriverManager` reports "No suitable driver".
+- **Member 8 (database)**: Services use `com.melo.db.Database` directly, shared with accounts/search/Explore. Driver loading and UTC
+  configuration live in `Database`. See `docs/database.md`.
   Schema this code relies on (from the design doc):
   - `users(user_id, username UNIQUE, password_hash, is_public, created_at)`
   - `items(item_id, item_type, external_id, title, artist_name, release_year, album_art_url)`
   - `ranked_entries(entry_id, user_id, item_id, position, added_at)`
   - `follows(follower_id, followee_id, created_at)` with PK `(follower_id, followee_id)`,
     `CHECK (follower_id <> followee_id)` (TC-34), and an index on `followee_id` for follower counts.
-  - The test fixtures in `TestDb.java` insert only these columns; add any new NOT NULL columns there.
+  - Completed ranking fixtures in `TestDb.java` also supply `tier` and `score`.
 
 ## Tests
 
@@ -152,7 +151,7 @@ mvn test
 |---|---|
 | TC-33 search "jo", follow/unfollow | `SocialServiceTest`, `ProfileDAOTest`, `FollowDAOTest` |
 | TC-34 self-follow rejected; no Follow button on own profile | `FollowDAOTest`, `SocialServiceTest`, `ProfileServiceTest` (`isSelf`) |
-| TC-39 private hidden immediately; Compare positions | `ProfileServiceTest`, `ProfileDAOTest`, `SocialServiceTest`, `VisibilityPolicyTest` |
+| TC-39 private hidden immediately; Compare positions | `ProfileServiceTest`, `RankedEntryDAOTest`, `SocialServiceTest`, `VisibilityPolicyTest` |
 | Profiles: edits persist, counts accurate | `ProfileServiceTest` |
 
 ## Open questions

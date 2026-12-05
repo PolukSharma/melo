@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create an account · Melo</title><link rel="stylesheet" href="css/auth.css"><script type="module" src="js/auth.js"></script></head>
+<body><a class="skip" href="#main">Skip to registration</a><div class="auth-layout">
+  <aside class="story" aria-label="About Melo">
+    <a class="brand" href="login.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>melo</a>
+    <div class="story-copy"><div class="eyebrow">Every favorite starts somewhere.</div><h1>Your music.<br>Your point<br>of view.</h1><p>Start with a song you love. Build a collection that sounds like you.</p><div class="record" aria-hidden="true"></div></div>
+    <div class="story-foot">A new way to keep your favorites close.</div>
+  </aside>
+  <main id="main" class="form-side"><div class="form-wrap">
+    <a class="brand small-brand" href="login.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>melo</a>
+    <p class="step">JOIN MELO</p><h2>Find your rhythm.</h2><p class="intro">Create an account to start your music story.</p>
+    <div id="form-message" class="message error" role="alert" tabindex="-1" hidden></div>
+    <form id="auth-form" data-mode="register">
+      <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="20" autocapitalize="none" spellcheck="false" aria-describedby="username-hint form-message"><p id="username-hint" class="hint">Choose a unique username, 3–20 characters.</p></div>
+      <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-hint form-message"><button class="toggle" type="button" data-toggle-password="password" aria-controls="password" aria-pressed="false">Show</button></div><p id="password-hint" class="hint">Use a password you don't use elsewhere.</p></div>
+      <div class="field"><label for="confirmPassword">Confirm password</label><div class="password-wrap"><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required aria-describedby="form-message"><button class="toggle" type="button" data-toggle-password="confirmPassword" aria-controls="confirmPassword" aria-pressed="false">Show</button></div></div>
+      <button class="primary" type="submit" disabled>Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="login.html">Log in</a></p>
+    <noscript><p>Enable JavaScript to create a Melo account.</p></noscript>
+  </div></main>
+</div></body></html>

@@ -3,7 +3,7 @@ package com.melo.social;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
+import com.melo.db.Database;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,8 +14,7 @@ import java.sql.Statement;
  * database (Deployment Document section 5) and are skipped otherwise, so they can never
  * touch the real melo database.
  *
- * <p>TODO(Member 8): if schema.sql adds NOT NULL columns without defaults (for example tier or
- * score on ranked_entries), add them to the inserts below.
+ * <p>Ranking fixtures use LIKED / 8.0 so they represent completed rankings.
  */
 final class TestDb {
 
@@ -29,18 +28,18 @@ final class TestDb {
     }
 
     /** A connection source for melo_test, or skips the calling test when none is configured. */
-    static ConnectionSource source() {
+    static Database source() {
         String url = System.getenv("MELO_DB_URL");
-        assumeTrue(url != null && url.contains("/melo_test"),
+        assumeTrue(url != null && url.matches("jdbc:mysql://[^/?#]+/melo_test(?:\\?.*)?"),
                 "Set MELO_DB_URL to the melo_test database to run database tests.");
         String user = System.getenv("MELO_DB_USER");
         String password = System.getenv("MELO_DB_PASSWORD");
-        return () -> DriverManager.getConnection(url, user, password);
+        return new Database(url, user, password);
     }
 
     /** Empties every Melo table so each test starts clean. */
-    static void reset(ConnectionSource source) throws SQLException {
-        try (Connection conn = source.get(); Statement st = conn.createStatement()) {
+    static void reset(Database source) throws SQLException {
+        try (Connection conn = source.connect(); Statement st = conn.createStatement()) {
             st.execute("SET FOREIGN_KEY_CHECKS = 0");
             try {
                 for (String table : TABLES_CHILD_FIRST) {
@@ -58,7 +57,7 @@ final class TestDb {
         }
     }
 
-    static long user(ConnectionSource source, String username, boolean isPublic)
+    static long user(Database source, String username, boolean isPublic)
             throws SQLException {
         return insert(source,
                 "INSERT INTO users (username, password_hash, is_public, created_at)"
@@ -66,7 +65,7 @@ final class TestDb {
                 username, FAKE_HASH, isPublic);
     }
 
-    static long item(ConnectionSource source, String type, String title, String artist)
+    static long item(Database source, String type, String title, String artist)
             throws SQLException {
         return insert(source,
                 "INSERT INTO items (item_type, external_id, title, artist_name, release_year,"
@@ -75,23 +74,23 @@ final class TestDb {
     }
 
     /** Adds an entry at a 1-based position, as stored in the database. */
-    static void rank(ConnectionSource source, long userId, long itemId, int position)
+    static void rank(Database source, long userId, long itemId, int position)
             throws SQLException {
         insert(source,
-                "INSERT INTO ranked_entries (user_id, item_id, position, added_at)"
-                        + " VALUES (?, ?, ?, UTC_TIMESTAMP())",
+                "INSERT INTO ranked_entries (user_id, item_id, position, tier, score, added_at)"
+                        + " VALUES (?, ?, ?, 'LIKED', 8.0, UTC_TIMESTAMP())",
                 userId, itemId, position);
     }
 
-    static void follow(ConnectionSource source, long followerId, long followeeId)
+    static void follow(Database source, long followerId, long followeeId)
             throws SQLException {
         insert(source, "INSERT INTO follows (follower_id, followee_id, created_at)"
                 + " VALUES (?, ?, UTC_TIMESTAMP(3))", followerId, followeeId);
     }
 
-    static int countFollows(ConnectionSource source, long followerId, long followeeId)
+    static int countFollows(Database source, long followerId, long followeeId)
             throws SQLException {
-        try (Connection conn = source.get();
+        try (Connection conn = source.connect();
                 PreparedStatement ps = conn.prepareStatement(
                         "SELECT COUNT(*) FROM follows WHERE follower_id = ? AND followee_id = ?")) {
             ps.setLong(1, followerId);
@@ -103,9 +102,9 @@ final class TestDb {
         }
     }
 
-    private static long insert(ConnectionSource source, String sql, Object... values)
+    private static long insert(Database source, String sql, Object... values)
             throws SQLException {
-        try (Connection conn = source.get();
+        try (Connection conn = source.connect();
                 PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             for (int i = 0; i < values.length; i++) {
                 ps.setObject(i + 1, values[i]);

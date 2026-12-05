@@ -1,0 +1,106 @@
+/* Member 2: music search component (js/melo-search.js). Uses Member 4's shared.css variables;
+   search-* classes only. */
+
+.search-label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+
+.search-row {
+    display: flex;
+    gap: 8px;
+}
+
+.search-input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    color: var(--text);
+    background: var(--background);
+    /* --muted keeps the field edge above the 3:1 contrast WCAG asks for. */
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+}
+
+.search-status {
+    margin-top: 12px;
+}
+
+.search-notice {
+    padding-left: 10px;
+    border-left: 3px solid var(--primary);
+    color: var(--text);
+}
+
+.search-results {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.search-result {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.search-cover {
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: var(--surface-hover);
+}
+
+.search-cover--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    color: var(--muted);
+}
+
+.search-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.search-text p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.search-title {
+    font-weight: bold;
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+}
+
+.search-meta {
+    font-size: 0.875rem;
+}
+
+.search-action {
+    flex-shrink: 0;
+}
+
+.search-ranked {
+    font-size: 0.875rem;
+    font-weight: bold;
+    color: var(--success);
+}
+
+.search-attribution {
+    margin-top: 12px;
+    font-size: 0.875rem;
+}

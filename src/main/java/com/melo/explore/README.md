@@ -81,15 +81,13 @@ GET api/charts/distribution?scope=nobody          -> 400
 
 ## Handoffs
 
-- **Member 5:** in `VisibilityPolicy.visibilityChanged()`, replace the TODO with
-  `com.melo.explore.ChartCache.invalidateAll();`. It already runs after every follow, unfollow,
-  and privacy change.
+- **Member 5:** `VisibilityPolicy.visibilityChanged()` now calls
+  `com.melo.explore.ChartCache.invalidateAll()` after every follow, unfollow, and privacy change.
 - **Member 8:**
-  - Add `ranked_entries.score DECIMAL(3,1)` and an index on `(item_id, score)`.
-  - Call `ChartRefreshJob.start()` on startup and `ChartRefreshJob.stop()` on shutdown.
-  - `ExploreDAO` uses `com.melo.social.ConnectionSource` for now. When `com.melo.db.Database`
-    is merged, change the no-argument constructor in `ExploreDAO` (one line).
-  - Add `TestDb` fixtures for scores if DB tests for the charts are wanted.
+  - Both schemas include `ranked_entries.score DECIMAL(3,1)` and `(item_id, score)`.
+  - `JobsBootstrap` now starts/stops `ChartRefreshJob` with the application.
+  - `ExploreDAO` uses `com.melo.db.Database` directly.
+  - Social test rankings include `tier` and `score`; chart database tests remain a separate handoff.
 - **Member 3:** scores must be written with each entry, and re-ranking must refresh `added_at`
   so the 30-day window counts it.
 - **Member 2:** embed the chart and stats on the item page with the snippet above. Explore links
