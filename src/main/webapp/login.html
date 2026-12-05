@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Log in · Melo</title><link rel="stylesheet" href="css/auth.css"><script type="module" src="js/auth.js"></script></head>
+<body><a class="skip" href="#main">Skip to login</a><div class="auth-layout">
+  <aside class="story" aria-label="About Melo">
+    <a class="brand" href="login.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>melo</a>
+    <div class="story-copy"><div class="eyebrow">Your taste. Your order.</div><h1>Great music.<br>Even better<br>opinions.</h1><p>A home for the songs you love, the albums you return to, and everything in between.</p><div class="record" aria-hidden="true"></div></div>
+    <div class="story-foot">Make a little room for your next favorite.</div>
+  </aside>
+  <main id="main" class="form-side"><div class="form-wrap">
+    <a class="brand small-brand" href="login.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>melo</a>
+    <p class="step">WELCOME BACK</p><h2>Good to see you.</h2><p class="intro">Log in and pick up where you left off.</p>
+    <div id="form-message" class="message error" role="alert" tabindex="-1" hidden></div>
+    <form id="auth-form" data-mode="login">
+      <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required maxlength="20" autocapitalize="none" spellcheck="false" aria-describedby="form-message"></div>
+      <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="form-message"><button class="toggle" type="button" data-toggle-password="password" aria-controls="password" aria-pressed="false">Show</button></div></div>
+      <button class="primary" type="submit" disabled>Log in</button>
+    </form>
+    <p class="switch">New to Melo? <a href="register.html">Create an account</a></p>
+    <noscript><p>Enable JavaScript to log in to Melo.</p></noscript>
+  </div></main>
+</div></body></html>
