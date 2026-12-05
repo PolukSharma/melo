@@ -31,7 +31,7 @@ public final class AuthContext {
     /** Feature servlets must use this ID, never a userId supplied in JSON. */
     public static long requireUserId(HttpServletRequest request) {
         Long id = userId(request);
-        if (id == null) throw new AccountException(401, "AUTH_REQUIRED", "Please log in to continue.", null);
+        if (id == null) throw new AccountException(401, "UNAUTHORIZED", "Please log in to continue.", null);
         return id;
     }
     public static String csrfToken(HttpSession session) {
