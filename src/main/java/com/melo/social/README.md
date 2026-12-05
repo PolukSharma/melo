@@ -14,7 +14,7 @@ Review pair: Member 1. Owns TC-33, TC-34, TC-39, and the profile/edit checks.
 | `.../ProfileDAO.java` | Temporary home for `users` reads and edits |
 | `.../RankedEntryDAO.java` | Ranked-list and shared-item reads, including list visibility checks |
 | `.../SocialHttp.java` | Session check, JSON envelope, body parsing for the two servlets |
-| `.../ConnectionSource.java` | Injectable adapter to the shared Database connection factory |
+| `../db/Database.java` | Shared environment and explicit JDBC configuration |
 | `.../SocialModels.java`, `SocialException.java` | JSON shapes and user-safe errors |
 | `src/main/webapp/profile.html`, `friends.html` | Pages |
 | `src/main/webapp/js/social-api.js`, `profile.js`, `friends.js` | Page scripts (`window.MeloSocial` helpers) |
@@ -117,14 +117,12 @@ Each item below is a small, local change. No other file of mine needs restructur
   borders (`--border` on `--background`) are about 1.6:1, under the 3:1 WCAG asks for field
   boundaries; `social.css` raises it only on its own inputs. (CLAUDE.md still names
   `css/melo.css`; worth updating it to `shared.css`.)
-- **Member 6 (feed)**: `friends.html` has an empty `<div id="feed-root">` for the Following / For
-  You feed. For privacy, join the event owner as `users u` and add
-  `AND VisibilityPolicy.VISIBLE_OWNER_SQL`, binding the viewer ID twice.
+- **Member 6 (feed)**: `friends.html` loads the Following / For You feed into `#feed-root`.
+  Feed queries use `VisibilityPolicy.VISIBLE_OWNER_SQL`, binding the viewer ID twice.
 - **Member 7 (charts)**: `VisibilityPolicy.visibilityChanged()` now calls
   `ChartCache.invalidateAll()` after every follow, unfollow, and privacy
   change. Use `VISIBLE_OWNER_SQL` for the Friends/All scopes if you want the shared rule.
-- **Member 8 (database)**: `ConnectionSource.fromEnvironment()` now delegates to
-  `Database::getConnection`, shared with accounts/search/Explore. Driver loading and UTC
+- **Member 8 (database)**: Services use `com.melo.db.Database` directly, shared with accounts/search/Explore. Driver loading and UTC
   configuration live in `Database`. See `docs/database.md`.
   Schema this code relies on (from the design doc):
   - `users(user_id, username UNIQUE, password_hash, is_public, created_at)`
@@ -132,7 +130,7 @@ Each item below is a small, local change. No other file of mine needs restructur
   - `ranked_entries(entry_id, user_id, item_id, position, added_at)`
   - `follows(follower_id, followee_id, created_at)` with PK `(follower_id, followee_id)`,
     `CHECK (follower_id <> followee_id)` (TC-34), and an index on `followee_id` for follower counts.
-  - The test fixtures in `TestDb.java` insert only these columns; add any new NOT NULL columns there.
+  - Completed ranking fixtures in `TestDb.java` also supply `tier` and `score`.
 
 ## Tests
 

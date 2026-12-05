@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class ProfileDAOTest {
 
     private final ProfileDAO dao = new ProfileDAO();
-    private ConnectionSource db;
+    private Database db;
     private long alice;
     private long bob;
 
@@ -34,7 +36,7 @@ class ProfileDAOTest {
         TestDb.user(db, "john", true);
         TestDb.user(db, "majo", false);
         long jo = TestDb.user(db, "jo_fan", true);
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             List<String> names = names(dao.searchUsers(conn, jo, "jo", 20));
             // Prefix matches come before contains-only matches; the viewer is excluded.
             assertEquals(List.of("john", "majo"), names);
@@ -45,7 +47,7 @@ class ProfileDAOTest {
     void searchTreatsWildcardsLiterally() throws SQLException {
         TestDb.user(db, "a_b", true);
         TestDb.user(db, "axb", true);
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertEquals(List.of("a_b"), names(dao.searchUsers(conn, alice, "a_b", 20)));
             assertTrue(dao.searchUsers(conn, alice, "%", 20).isEmpty());
         }
@@ -54,7 +56,7 @@ class ProfileDAOTest {
     @Test
     void searchMarksUsersTheViewerFollows() throws SQLException {
         TestDb.follow(db, alice, bob);
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             UserSummary result = dao.searchUsers(conn, alice, "bob", 20).get(0);
             assertTrue(result.isFollowing());
             assertFalse(result.isSelf());
@@ -63,7 +65,7 @@ class ProfileDAOTest {
 
     @Test
     void duplicateUsernameUpdateReturnsFalse() throws SQLException {
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertFalse(dao.updateUsername(conn, alice, "bob"));
             assertTrue(dao.updateUsername(conn, alice, "alicia"));
             assertEquals("alicia", dao.findUser(conn, alice).orElseThrow().username());

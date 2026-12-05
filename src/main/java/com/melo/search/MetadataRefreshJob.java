@@ -4,7 +4,7 @@ import com.melo.model.Item;
 import com.melo.music.MusicBrainzClient;
 import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -39,20 +39,20 @@ public final class MetadataRefreshJob implements Runnable {
     private static ScheduledExecutorService scheduler;
 
     private final MusicSource source;
-    private final ConnectionSource connections;
+    private final Database database;
     private final ItemDAO itemDao;
     private final long pauseMillis;
 
-    /** Uses the shared Database factory through ConnectionSource. */
+    /** Uses the existing Tomcat environment through Database. */
     public MetadataRefreshJob() {
-        this(MusicBrainzClient.getDefault(), ConnectionSource.fromEnvironment(), new ItemDAO(),
+        this(MusicBrainzClient.getDefault(), new Database(), new ItemDAO(),
                 PAUSE_MILLIS);
     }
 
-    MetadataRefreshJob(MusicSource source, ConnectionSource connections, ItemDAO itemDao,
+    MetadataRefreshJob(MusicSource source, Database database, ItemDAO itemDao,
                        long pauseMillis) {
         this.source = source;
-        this.connections = connections;
+        this.database = database;
         this.itemDao = itemDao;
         this.pauseMillis = pauseMillis;
     }
@@ -97,7 +97,7 @@ public final class MetadataRefreshJob implements Runnable {
      */
     int refreshStale() throws SQLException {
         List<Item> stale;
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             stale = itemDao.findStale(conn, MAX_AGE_DAYS, BATCH_SIZE);
         }
         int checked = 0;
@@ -109,7 +109,7 @@ public final class MetadataRefreshJob implements Runnable {
                 LOG.log(Level.INFO, "Metadata refresh paused: music source " + e.getReason());
                 break;
             }
-            try (Connection conn = connections.get()) {
+            try (Connection conn = database.connect()) {
                 if (fresh == null) {
                     // The source no longer has it: keep the saved data and check again in 30 days.
                     itemDao.markRefreshed(conn, item.getItemId());

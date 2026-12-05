@@ -14,9 +14,8 @@ import java.util.List;
  * <p>A match is stored once for each direction, so the For You feed can look up "who matches me"
  * with a single indexed column.
  *
- * <p>TODO(Member 8): this assumes {@code ranked_entries.tier} holds the tier name (LIKED, OKAY,
- * DISLIKED) and an index on {@code ranked_entries (item_id, tier, user_id)}; confirm both in
- * schema.sql. Table and columns follow docs/feed-schema-proposal.sql.
+ * <p>Schema: database/schema.sql. Tiers are persisted as LIKED, OKAY, DISLIKED.
+ * The (item_id, tier, user_id) index supports the shared-liked join.
  */
 public class TasteMatchDAO {
 

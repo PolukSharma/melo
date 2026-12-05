@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,7 +21,7 @@ class RankedEntryDAOTest {
 
     private final RankedEntryDAO dao = new RankedEntryDAO();
     private final ProfileDAO profileDAO = new ProfileDAO();
-    private ConnectionSource db;
+    private Database db;
     private long alice;
     private long bob;
 
@@ -41,7 +43,7 @@ class RankedEntryDAOTest {
         TestDb.rank(db, alice, album, 2);
         TestDb.rank(db, alice, song2, 3);
 
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             List<RankedListItem> songs = dao.rankedList(conn, bob, alice, ItemType.SONG);
             assertEquals(2, songs.size());
             assertEquals(1, songs.get(0).rank());
@@ -62,14 +64,14 @@ class RankedEntryDAOTest {
         long song = TestDb.item(db, "song", "One", "A");
         TestDb.rank(db, alice, song, 1);
 
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             profileDAO.setPublic(conn, alice, false);
             assertTrue(dao.rankedList(conn, bob, alice, ItemType.SONG).isEmpty());
             assertEquals(1, dao.rankedList(conn, alice, alice, ItemType.SONG).size());
         }
 
         TestDb.follow(db, bob, alice);
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertEquals(1, dao.rankedList(conn, bob, alice, ItemType.SONG).size());
         }
     }
@@ -88,7 +90,7 @@ class RankedEntryDAOTest {
         TestDb.rank(db, bob, sharedSong, 2);
         TestDb.rank(db, bob, sharedAlbum, 3);
 
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             List<SharedListItem> shared = dao.sharedItems(conn, alice, bob);
 
             assertEquals(2, shared.size());
@@ -110,7 +112,7 @@ class RankedEntryDAOTest {
         TestDb.rank(db, alice, song, 1);
         TestDb.rank(db, bob, song, 1);
 
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             profileDAO.setPublic(conn, bob, false);
             assertTrue(dao.sharedItems(conn, alice, bob).isEmpty());
         }
@@ -124,7 +126,7 @@ class RankedEntryDAOTest {
         TestDb.rank(db, alice, first, 1);
         TestDb.rank(db, bob, second, 1);
 
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertEquals(Set.of(first), dao.rankedByUser(conn, alice, List.of(first, second)));
             assertTrue(dao.rankedByUser(conn, alice, List.of()).isEmpty());
         }

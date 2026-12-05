@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
 import com.melo.ranking.RankedEntryDAO;
 import com.melo.ranking.RankedEntryDAO.SharedListItem;
 import com.melo.social.SocialModels.Comparison;
@@ -20,22 +22,22 @@ public class SocialService {
     static final String PRIVATE_MESSAGE = "This user shares their rankings with followers only.";
     private static final String NO_USER_MESSAGE = "That user does not exist.";
 
-    private final ConnectionSource connections;
+    private final Database database;
     private final FollowDAO followDAO;
     private final ProfileDAO profileDAO;
     private final RankedEntryDAO rankedEntryDAO;
 
-    public SocialService(ConnectionSource connections) {
-        this(connections, new FollowDAO(), new ProfileDAO(), new RankedEntryDAO());
+    public SocialService(Database database) {
+        this(database, new FollowDAO(), new ProfileDAO(), new RankedEntryDAO());
     }
 
-    SocialService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO) {
-        this(connections, followDAO, profileDAO, new RankedEntryDAO());
+    SocialService(Database database, FollowDAO followDAO, ProfileDAO profileDAO) {
+        this(database, followDAO, profileDAO, new RankedEntryDAO());
     }
 
-    SocialService(ConnectionSource connections, FollowDAO followDAO, ProfileDAO profileDAO,
+    SocialService(Database database, FollowDAO followDAO, ProfileDAO profileDAO,
             RankedEntryDAO rankedEntryDAO) {
-        this.connections = connections;
+        this.database = database;
         this.followDAO = followDAO;
         this.profileDAO = profileDAO;
         this.rankedEntryDAO = rankedEntryDAO;
@@ -44,14 +46,14 @@ public class SocialService {
     public List<UserSummary> searchUsers(long viewerId, String rawQuery)
             throws SocialException, SQLException {
         String query = SocialRules.normalizeSearch(rawQuery);
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             return profileDAO.searchUsers(conn, viewerId, query, SocialRules.SEARCH_LIMIT);
         }
     }
 
     public FollowResult follow(long viewerId, long targetId) throws SocialException, SQLException {
         SocialRules.requireOtherUser(viewerId, targetId, "You cannot follow yourself.");
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             requireUser(conn, targetId);
             if (!followDAO.insert(conn, viewerId, targetId)) {
                 throw SocialException.conflict("You already follow this user.");
@@ -64,7 +66,7 @@ public class SocialService {
     public FollowResult unfollow(long viewerId, long targetId)
             throws SocialException, SQLException {
         SocialRules.requireOtherUser(viewerId, targetId, "You cannot unfollow yourself.");
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             requireUser(conn, targetId);
             if (!followDAO.delete(conn, viewerId, targetId)) {
                 throw SocialException.notFound("You do not follow this user.");
@@ -76,7 +78,7 @@ public class SocialService {
 
     public List<UserSummary> followers(long viewerId, long ownerId)
             throws SocialException, SQLException {
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             requireVisible(conn, viewerId, ownerId);
             return followDAO.listFollowers(conn, viewerId, ownerId, SocialRules.FOLLOW_LIST_LIMIT);
         }
@@ -84,7 +86,7 @@ public class SocialService {
 
     public List<UserSummary> following(long viewerId, long ownerId)
             throws SocialException, SQLException {
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             requireVisible(conn, viewerId, ownerId);
             return followDAO.listFollowing(conn, viewerId, ownerId, SocialRules.FOLLOW_LIST_LIMIT);
         }
@@ -93,7 +95,7 @@ public class SocialService {
     /** Items both users ranked, with each user's rank (TC-39). */
     public Comparison compare(long viewerId, long otherId) throws SocialException, SQLException {
         SocialRules.requireOtherUser(viewerId, otherId, "Choose another user to compare with.");
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             ProfileUser other = requireVisible(conn, viewerId, otherId);
             List<SharedItem> songs = new ArrayList<>();
             List<SharedItem> albums = new ArrayList<>();

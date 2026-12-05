@@ -7,7 +7,7 @@ import com.melo.music.MusicBrainzClient;
 import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
 import com.melo.ranking.RankedEntryDAO;
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -45,24 +45,24 @@ public class SearchService {
     }
 
     private final MusicSource source;
-    private final ConnectionSource connections;
+    private final Database database;
     private final ItemDAO itemDao;
     private final RankedEntryDAO rankedEntryDAO;
 
-    /** Uses the shared Database factory through the injectable ConnectionSource adapter. */
+    /** Uses the existing Tomcat environment through Database. */
     public SearchService() {
-        this(MusicBrainzClient.getDefault(), ConnectionSource.fromEnvironment(), new ItemDAO(),
+        this(MusicBrainzClient.getDefault(), new Database(), new ItemDAO(),
                 new RankedEntryDAO());
     }
 
-    public SearchService(MusicSource source, ConnectionSource connections, ItemDAO itemDao) {
-        this(source, connections, itemDao, new RankedEntryDAO());
+    public SearchService(MusicSource source, Database database, ItemDAO itemDao) {
+        this(source, database, itemDao, new RankedEntryDAO());
     }
 
-    public SearchService(MusicSource source, ConnectionSource connections, ItemDAO itemDao,
+    public SearchService(MusicSource source, Database database, ItemDAO itemDao,
             RankedEntryDAO rankedEntryDAO) {
         this.source = source;
-        this.connections = connections;
+        this.database = database;
         this.itemDao = itemDao;
         this.rankedEntryDAO = rankedEntryDAO;
     }
@@ -93,7 +93,7 @@ public class SearchService {
 
         List<Item> found = new ArrayList<>();
         Set<Long> ranked;
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             for (ItemType type : types) {
                 List<? extends Item> results = live.get(type);
                 if (results == null) {
@@ -126,7 +126,7 @@ public class SearchService {
         }
         Item item;
         boolean ranked;
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             Optional<Item> found = itemDao.findById(conn, itemId);
             if (found.isEmpty()) {
                 return Optional.empty();
@@ -150,7 +150,7 @@ public class SearchService {
         if (fresh == null) {
             return saved;
         }
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             fresh.setItemId(itemDao.upsert(conn, fresh));
         }
         return fresh;

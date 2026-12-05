@@ -14,7 +14,8 @@ Review pair: Member 8. Owns TC-35 to TC-38 and TC-53.
 | `.../FeedHttp.java`, `FeedException.java` | Session check, JSON envelope, user-safe errors |
 | `.../TasteMatchDAO.java`, `TasteMatchJob.java` | The match calculation and the 6-hour job |
 | `src/main/webapp/js/feed.js`, `css/feed.css` | Tabs, list, banner, polling (mounts into `#feed-root`) |
-| `docs/feed-schema-proposal.sql` | `rank_events` and `taste_matches` tables and indexes for Member 8 |
+| `database/schema.sql`, `database/schema_test.sql` | Complete fresh-install schemas |
+| `database/migrations/001_feed.sql` | Existing four-table database update |
 | `src/test/java/com/melo/feed/*Test.java` | Unit tests plus `melo_test` database tests |
 
 ## Endpoints
@@ -93,17 +94,11 @@ stored once per direction. A failed run rolls back and leaves the old matches in
 - **Member 5 (social)**: `friends.html` now loads `css/feed.css` and `js/feed.js` (three lines,
   where your `TODO(Member 6)` pointed). `feed.js` uses `window.MeloSocial` from `social-api.js`
   (`get`, `el`, `showStatus`, `coverImage`, `profileLink`), so keep those names.
-- **Member 8 (database)**
-  - Merge `docs/feed-schema-proposal.sql` into `schema.sql`, matching the id column types, and add
-    `ranked_entries (item_id, tier, user_id)`. The feed query relies on
-    `rank_events (user_id, event_id)` to load fast for 100 followed accounts.
-  - `TasteMatchDAO` assumes `ranked_entries.tier` holds `LIKED`, `OKAY`, or `DISLIKED`.
-  - Startup wiring: `TasteMatchJob.start()` on startup, `TasteMatchJob.stop()` on shutdown.
-  - `FeedServlet.init()` and `TasteMatchJob()` use `ConnectionSource.fromEnvironment()`; switch both
-    to the shared helper. The `FeedHttp` envelope writers can move to `com.melo.util` too.
-  - `FeedTestDb` inserts `ranked_entries.tier` and `score`; adjust if `schema.sql` differs.
-- **Member 1 (accounts)**: `FeedHttp.sessionUserId` reads the `userId` session attribute; swap it
-  for the shared auth helper if you add one.
+- **Database and jobs (integrated)**: production and tests use `com.melo.db.Database` directly.
+  Complete schemas include the feed tables and indexes. `JobsBootstrap` starts/stops
+  `TasteMatchJob`, `MetadataRefreshJob` and `ChartRefreshJob`; the test fixtures supply tier/score.
+  See `docs/database.md` for the one-time existing-database migration.
+- **Accounts (integrated)**: `FeedHttp.sessionUserId` delegates to `AuthContext.userId`.
 - **Member 4 (shared UI)**: `feed.css` uses `--primary`, `--surface`, `--surface-hover`, `--text`,
   `--muted`, `--border` with the same fallbacks as `social.css`. Nothing in `shared.css` changes.
 
@@ -124,14 +119,15 @@ never touch `melo`); see `src/main/java/com/melo/social/README.md` for the varia
 | JSON fields, null `newRank` on remove, null `item`, empty page | `FeedJsonTest` |
 | Following / For You results, visibility, rollback, no repeats, 100 followed accounts under 2 s | `RankEventDAOTest` (database) |
 | Three-shared-Liked threshold, Liked tier only, replace on refresh | `TasteMatchDAOTest` (database) |
+| Connection ownership, commit, rollback, rollback errors and retry | `TasteMatchJobTest` |
 
 The test plan pages (TC-35 to TC-38, TC-53) were not available when these were written, so the
 tests are named for behavior. Map them to TC IDs once the plan is at hand.
 
 ## Assumptions and open questions
 
-1. **Schema (Member 8):** table and column names follow `docs/feed-schema-proposal.sql`; there is
-   no `schema.sql` in the repository yet.
+1. **Schema:** tables and indexes are implemented in both complete database schemas and the
+   one-time existing-database migration. See `docs/database.md`.
 2. **Liked** means `ranked_entries.tier = 'LIKED'`, songs and albums together toward the three.
 3. **For You** is the viewer's taste matches, including users they already follow. Say if the
    team wants followed users left out.

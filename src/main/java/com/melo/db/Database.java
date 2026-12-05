@@ -13,9 +13,29 @@ import java.util.Properties;
  * in its environment. Each call opens a new connection; the caller closes it,
  * normally with try-with-resources. No Connection is shared between requests.
  */
-public final class Database {
+public class Database {
 
-    private Database() {
+    private final String url;
+    private final String user;
+    private final String password;
+    private final boolean explicit;
+
+    /** Uses the existing Tomcat environment on every connection. */
+    public Database() {
+        url = user = password = null;
+        explicit = false;
+    }
+
+    /** Explicit settings, primarily for isolated database tests. */
+    public Database(String url, String user, String password) {
+        this.url = url;
+        this.user = user;
+        this.password = password;
+        explicit = true;
+    }
+
+    public Connection connect() throws SQLException {
+        return explicit ? getConnection(url, user, password) : getConnection();
     }
 
     public static Connection getConnection() throws SQLException {

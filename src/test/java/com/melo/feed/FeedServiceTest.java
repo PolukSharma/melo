@@ -67,7 +67,7 @@ class FeedServiceTest {
         Connection noop = (Connection) Proxy.newProxyInstance(
                 FeedServiceTest.class.getClassLoader(), new Class<?>[] {Connection.class},
                 (proxy, method, args) -> null);
-        return new FeedService(() -> noop, dao);
+        return new FeedService(new com.melo.db.Database() { @Override public Connection connect() { return noop; } }, dao);
     }
 
     private static List<Long> ids(FeedPage page) {

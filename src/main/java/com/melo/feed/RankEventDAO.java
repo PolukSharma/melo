@@ -22,8 +22,7 @@ import java.util.List;
  * <p>Every feed read joins the event owner as {@code u} and applies
  * {@link VisibilityPolicy#VISIBLE_OWNER_SQL}, so privacy is enforced in the query.
  *
- * <p>TODO(Member 8): the table and column names below follow docs/feed-schema-proposal.sql; confirm
- * them against schema.sql, and add the indexes listed there.
+ * <p>Tables and indexes are defined in database/schema.sql and database/schema_test.sql.
  */
 public class RankEventDAO {
 

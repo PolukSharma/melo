@@ -9,7 +9,7 @@ import com.melo.model.Album;
 import com.melo.model.Item;
 import com.melo.model.ItemType;
 import com.melo.model.Song;
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 
 import java.sql.Connection;
 import com.melo.db.Database;
@@ -32,15 +32,15 @@ class ItemDAOTest {
 
     private final ItemDAO dao = new ItemDAO();
     private final List<Long> created = new ArrayList<>();
-    private ConnectionSource source;
+    private Database source;
 
-    private ConnectionSource testDb() {
+    private Database testDb() {
         String url = System.getenv("MELO_DB_URL");
         assumeTrue(url != null && url.matches("jdbc:mysql://[^/?#]+/melo_test(?:\\?.*)?"),
                 "Set MELO_DB_URL to the melo_test database to run database tests.");
         String user = System.getenv("MELO_DB_USER");
         String password = System.getenv("MELO_DB_PASSWORD");
-        source = () -> Database.getConnection(url, user, password);
+        source = new Database(url, user, password);
         return source;
     }
 
@@ -49,7 +49,7 @@ class ItemDAOTest {
         if (source == null || created.isEmpty()) {
             return;
         }
-        try (Connection conn = source.get();
+        try (Connection conn = source.connect();
                 PreparedStatement ps = conn.prepareStatement("DELETE FROM items WHERE item_id = ?")) {
             for (long id : created) {
                 ps.setLong(1, id);
@@ -66,7 +66,7 @@ class ItemDAOTest {
     @Test
     @DisplayName("TC-49: only items refreshed more than 30 days ago are stale")
     void onlyItemsOlderThanThirtyDaysAreStale() throws SQLException {
-        try (Connection conn = testDb().get()) {
+        try (Connection conn = testDb().connect()) {
             long old = save(conn, album(UUID.randomUUID().toString(), "Old", null));
             long recent = save(conn, album(UUID.randomUUID().toString(), "Recent", null));
             try (PreparedStatement ps = conn.prepareStatement("UPDATE items SET last_refreshed_at = "
@@ -90,7 +90,7 @@ class ItemDAOTest {
     @Test
     @DisplayName("TC-14: saving the same item twice keeps one row, and a known track count is kept")
     void upsertInsertsOnceThenUpdatesTheSameRowAndKeepsTheTrackCount() throws SQLException {
-        try (Connection conn = testDb().get()) {
+        try (Connection conn = testDb().connect()) {
             Album album = album(UUID.randomUUID().toString(), "Old Title", 12);
             long id = save(conn, album);
 
@@ -105,7 +105,7 @@ class ItemDAOTest {
 
     @Test
     void findByIdReadsSongFieldsAndMissingIdIsEmpty() throws SQLException {
-        try (Connection conn = testDb().get()) {
+        try (Connection conn = testDb().connect()) {
             Song song = new Song();
             song.setExternalId(UUID.randomUUID().toString());
             song.setTitle("Creep");
@@ -123,7 +123,7 @@ class ItemDAOTest {
 
     @Test
     void localSearchNeedsEveryWordAndTreatsWildcardsLiterally() throws SQLException {
-        try (Connection conn = testDb().get()) {
+        try (Connection conn = testDb().connect()) {
             String token = "zq" + UUID.randomUUID().toString().substring(0, 8);
             long id = save(conn, album(UUID.randomUUID().toString(), "Computer " + token, null));
 

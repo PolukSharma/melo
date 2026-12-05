@@ -1,6 +1,6 @@
 package com.melo.feed;
 
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.concurrent.Executors;
@@ -33,16 +33,16 @@ public final class TasteMatchJob implements Runnable {
     private static final Logger LOG = Logger.getLogger(TasteMatchJob.class.getName());
     private static ScheduledExecutorService scheduler;
 
-    private final ConnectionSource connections;
+    private final Database database;
     private final TasteMatchDAO dao;
 
-    /** TODO(Member 8): switch to com.melo.db once it is merged. */
+    /** Uses the existing Tomcat environment through Database. */
     public TasteMatchJob() {
-        this(ConnectionSource.fromEnvironment(), new TasteMatchDAO());
+        this(new Database(), new TasteMatchDAO());
     }
 
-    TasteMatchJob(ConnectionSource connections, TasteMatchDAO dao) {
-        this.connections = connections;
+    TasteMatchJob(Database database, TasteMatchDAO dao) {
+        this.database = database;
         this.dao = dao;
     }
 
@@ -84,14 +84,18 @@ public final class TasteMatchJob implements Runnable {
      * @return the number of rows written (two per matching pair)
      */
     int refreshOnce() throws SQLException {
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             conn.setAutoCommit(false);
             try {
                 int rows = dao.replaceAll(conn, MIN_SHARED_LIKED);
                 conn.commit();
                 return rows;
             } catch (SQLException | RuntimeException e) {
-                conn.rollback();
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackFailure) {
+                    e.addSuppressed(rollbackFailure);
+                }
                 throw e;
             }
         }

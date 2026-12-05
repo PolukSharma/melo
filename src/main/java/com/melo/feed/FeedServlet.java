@@ -1,6 +1,6 @@
 package com.melo.feed;
 
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,8 +25,7 @@ public class FeedServlet extends HttpServlet {
 
     @Override
     public void init() {
-        // TODO(Member 8): switch to the shared com.melo.db connection helper once it is merged.
-        service = new FeedService(ConnectionSource.fromEnvironment());
+        service = new FeedService(new Database());
     }
 
     @Override

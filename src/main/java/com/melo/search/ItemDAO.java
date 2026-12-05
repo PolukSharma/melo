@@ -19,8 +19,8 @@ import java.util.Optional;
  * connection so one search can save all of its results on a single connection, and so Member 3's
  * ranking code can read items inside its own transaction.
  *
- * <p>TODO(Member 8): add the nullable album_title and track_count columns (Song and Album in the
- * class design; agreed in Session 1). The upsert relies on the design's UNIQUE (item_type, external_id).
+ * <p>The schema includes nullable album_title and track_count columns and
+ * UNIQUE (item_type, external_id).
  */
 public class ItemDAO {
 

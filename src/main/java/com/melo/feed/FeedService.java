@@ -3,7 +3,7 @@ package com.melo.feed;
 import com.melo.feed.FeedModels.FeedEvent;
 import com.melo.feed.FeedModels.FeedPage;
 import com.melo.feed.FeedRules.Paging;
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -24,15 +24,15 @@ import java.util.List;
  */
 public class FeedService {
 
-    private final ConnectionSource connections;
+    private final Database database;
     private final RankEventDAO rankEventDAO;
 
-    public FeedService(ConnectionSource connections) {
-        this(connections, new RankEventDAO());
+    public FeedService(Database database) {
+        this(database, new RankEventDAO());
     }
 
-    FeedService(ConnectionSource connections, RankEventDAO rankEventDAO) {
-        this.connections = connections;
+    FeedService(Database database, RankEventDAO rankEventDAO) {
+        this.database = database;
         this.rankEventDAO = rankEventDAO;
     }
 
@@ -48,7 +48,7 @@ public class FeedService {
 
     private FeedPage load(FeedScope scope, long viewerId, Paging paging) throws SQLException {
         int limit = paging.limit();
-        try (Connection conn = connections.get()) {
+        try (Connection conn = database.connect()) {
             if (paging.after() != null) {
                 // One extra row tells us whether more remain without a second query.
                 List<FeedEvent> oldestFirst =

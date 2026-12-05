@@ -23,7 +23,7 @@ class MetadataRefreshJobTest {
 
     private final FakeSource source = new FakeSource();
     private final FakeItemDAO dao = new FakeItemDAO();
-    private final MetadataRefreshJob job = new MetadataRefreshJob(source, () -> null, dao, 0);
+    private final MetadataRefreshJob job = new MetadataRefreshJob(source, new com.melo.db.Database() { @Override public java.sql.Connection connect() { return null; } }, dao, 0);
 
     @Test
     @DisplayName("TC-49: only stale items are looked up, and their new metadata is saved")

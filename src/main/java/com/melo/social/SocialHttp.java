@@ -20,7 +20,7 @@ import java.util.Map;
  * Request and response plumbing shared by ProfileServlet and SocialServlet.
  *
  * <p>TODO(Member 1): replace {@link #sessionUserId} with the shared authentication filter.
- * TODO(Member 8): replace the envelope writers with the shared JSON helper in com.melo.util.
+ * The JSON envelope matches the other feature APIs.
  */
 final class SocialHttp {
 

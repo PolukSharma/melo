@@ -1,6 +1,6 @@
 package com.melo.explore;
 
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -19,7 +19,7 @@ import java.util.Optional;
  * Aggregation queries for Explore and the charts. Read-only.
  *
  * <p>Assumes ranked_entries has a DECIMAL(3,1) {@code score} column (design doc 3.1: "the score
- * is stored with the entry"). TODO(Member 8): add it, plus an index on (item_id, score).
+ * is stored with the entry"). Both the column and (item_id, score) index are in the schema.
  *
  * <p>Privacy is enforced in the queries, never in the browser. These are anonymous aggregates,
  * so they follow design doc 3.2 rather than the per-list rule in VisibilityPolicy:
@@ -40,15 +40,14 @@ public class ExploreDAO {
     public static final int WINDOW_DAYS = 30;
     public static final int MAX_ROWS = 50;
 
-    private final ConnectionSource connections;
+    private final Database database;
 
     public ExploreDAO() {
-        // ConnectionSource delegates to the shared Database factory.
-        this(ConnectionSource.fromEnvironment());
+        this(new Database());
     }
 
-    public ExploreDAO(ConnectionSource connections) {
-        this.connections = connections;
+    public ExploreDAO(Database database) {
+        this.database = database;
     }
 
     /** Join and bind value that restrict rows to what the viewer may see. */
@@ -97,7 +96,7 @@ public class ExploreDAO {
               + "ORDER BY " + order + " LIMIT " + MAX_ROWS;
 
         List<ExploreItem> out = new ArrayList<>();
-        try (Connection c = connections.get();
+        try (Connection c = database.connect();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, itemType);
             ps.setTimestamp(2, windowStart());
@@ -134,7 +133,7 @@ public class ExploreDAO {
               + "WHERE i.item_id = ? "
               + "GROUP BY i.item_id, i.item_type, i.title, i.artist_name, i.release_year, "
               + "         i.album_art_url";
-        try (Connection c = connections.get();
+        try (Connection c = database.connect();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, itemId);
             ps.setLong(2, itemId);
@@ -167,7 +166,7 @@ public class ExploreDAO {
               + "WHERE e.item_id = ? AND e.score IS NOT NULL "
               + "GROUP BY FLOOR(e.score)";
         Map<Integer, Integer> out = new HashMap<>();
-        try (Connection c = connections.get();
+        try (Connection c = database.connect();
              PreparedStatement ps = c.prepareStatement(sql)) {
             int i = 1;
             if (s.usesViewer()) {
@@ -200,7 +199,7 @@ public class ExploreDAO {
               + "GROUP BY i.item_id, i.item_type, i.title, i.artist_name, i.release_year, "
               + "         i.album_art_url";
         List<ExploreItem> out = new ArrayList<>();
-        try (Connection c = connections.get();
+        try (Connection c = database.connect();
              PreparedStatement ps = c.prepareStatement(sql)) {
             int i = 1;
             if (s.usesViewer()) {

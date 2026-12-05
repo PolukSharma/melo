@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.melo.feed.FeedModels.FeedEvent;
 import com.melo.feed.FeedModels.FeedPage;
 import com.melo.feed.FeedRules.Paging;
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class RankEventDAOTest {
 
     private final RankEventDAO dao = new RankEventDAO();
-    private ConnectionSource source;
+    private Database source;
     private FeedService service;
     private long viewer;
 
@@ -41,7 +41,7 @@ class RankEventDAOTest {
     }
 
     private long record(RankEvent event) throws SQLException {
-        try (Connection conn = source.get()) {
+        try (Connection conn = source.connect()) {
             return dao.insert(conn, event);
         }
     }
@@ -163,7 +163,7 @@ class RankEventDAOTest {
         long alice = FeedTestDb.user(source, "alice", true);
         long song = FeedTestDb.item(source, "song", "Song", "Artist");
         FeedTestDb.follow(source, viewer, alice);
-        try (Connection conn = source.get()) {
+        try (Connection conn = source.connect()) {
             conn.setAutoCommit(false);
             dao.insert(conn, RankEvent.added(alice, song, 1));
             conn.rollback();
@@ -179,7 +179,7 @@ class RankEventDAOTest {
         long song = FeedTestDb.item(source, "song", "Song", "Artist");
         FeedTestDb.follow(source, viewer, alice);
         List<Long> all = new ArrayList<>();
-        try (Connection conn = source.get()) {
+        try (Connection conn = source.connect()) {
             for (int i = 1; i <= 120; i++) {
                 all.add(dao.insert(conn, RankEvent.added(alice, song, i)));
             }
@@ -229,7 +229,7 @@ class RankEventDAOTest {
         for (int i = 0; i < 100; i++) {
             long followed = FeedTestDb.user(source, "friend" + i, i % 2 == 0);
             FeedTestDb.follow(source, viewer, followed);
-            try (Connection conn = source.get()) {
+            try (Connection conn = source.connect()) {
                 conn.setAutoCommit(false);
                 for (int p = 1; p <= 10; p++) {
                     dao.insert(conn, RankEvent.added(followed, song, p));

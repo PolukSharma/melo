@@ -1,5 +1,7 @@
 package com.melo.social;
 
+import com.melo.db.Database;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class FollowDAOTest {
 
     private final FollowDAO dao = new FollowDAO();
-    private ConnectionSource db;
+    private Database db;
     private long alice;
     private long bob;
     private long cara;
@@ -33,7 +35,7 @@ class FollowDAOTest {
     @Test
     @DisplayName("TC-34: the database rejects a self-follow row")
     void databaseRejectsSelfFollow() throws SQLException {
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertThrows(SQLException.class, () -> dao.insert(conn, alice, alice));
         }
         assertEquals(0, TestDb.countFollows(db, alice, alice));
@@ -42,7 +44,7 @@ class FollowDAOTest {
     @Test
     @DisplayName("Following: a duplicate follow is reported and no second row appears")
     void duplicateFollowReturnsFalse() throws SQLException {
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertTrue(dao.insert(conn, alice, bob));
             assertFalse(dao.insert(conn, alice, bob));
         }
@@ -52,7 +54,7 @@ class FollowDAOTest {
     @Test
     @DisplayName("TC-33: follow then unfollow updates the follows table and counts")
     void followAndUnfollowUpdateCounts() throws SQLException {
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             dao.insert(conn, alice, bob);
             dao.insert(conn, cara, bob);
             assertTrue(dao.exists(conn, alice, bob));
@@ -72,7 +74,7 @@ class FollowDAOTest {
         TestDb.follow(db, alice, bob);
         TestDb.follow(db, cara, bob);
         TestDb.follow(db, alice, cara);
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             List<UserSummary> followers = dao.listFollowers(conn, alice, bob, 50);
 
             assertEquals(2, followers.size());
@@ -88,7 +90,7 @@ class FollowDAOTest {
     @DisplayName("TC-39: a followers-only user's lists are empty for a non-follower in SQL")
     void privateListsAreFilteredInTheQuery() throws SQLException {
         TestDb.follow(db, cara, alice);
-        try (Connection conn = db.get()) {
+        try (Connection conn = db.connect()) {
             assertTrue(dao.listFollowing(conn, bob, cara, 50).isEmpty());
             assertTrue(dao.listFollowers(conn, bob, cara, 50).isEmpty());
             // Once bob follows cara, the same query returns her list.

@@ -35,6 +35,17 @@ class DatabaseTest {
     }
 
     @Test
+    void concreteConfigurationOpensWithExplicitSettings() throws SQLException {
+        Database database = new Database(URL, "custom_user", "");
+        try (Connection connection = database.connect()) {
+            assertFalse(connection.isClosed());
+            assertEquals("custom_user", driver.properties.getProperty("user"));
+            assertEquals("", driver.properties.getProperty("password"));
+            assertEquals("UTC", driver.properties.getProperty("connectionTimeZone"));
+        }
+    }
+
+    @Test
     void passesCredentialsWithoutTrimmingAndConfiguresUtc() throws SQLException {
         Map<String, String> env = environment();
         env.put("MELO_DB_PASSWORD", " spaces & symbols=kept ");

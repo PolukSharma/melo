@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import jakarta.servlet.GenericServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
@@ -14,8 +13,8 @@ import java.util.Map;
 /**
  * Request and response plumbing for {@link FeedServlet}: session check and the JSON envelope.
  *
- * <p>TODO(Member 1): replace {@link #sessionUserId} with the shared authentication filter/helper.
- * TODO(Member 8): replace the envelope writers with the shared JSON helper in com.melo.util.
+ * <p>Identity comes from the shared authentication helper.
+ * The JSON envelope matches the other feature APIs.
  */
 final class FeedHttp {
 
@@ -55,12 +54,7 @@ final class FeedHttp {
 
     /** The signed-in user from the HTTP session, never from a request parameter. */
     static Long sessionUserId(HttpServletRequest req) {
-        HttpSession session = req.getSession(false);
-        if (session == null) {
-            return null;
-        }
-        Object value = session.getAttribute("userId");
-        return value instanceof Number ? ((Number) value).longValue() : null;
+        return com.melo.auth.AuthContext.userId(req);
     }
 
     /** The part of the path after the servlet mapping, without slashes ("" for the root). */

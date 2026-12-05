@@ -31,7 +31,7 @@ class SearchServiceTest {
     private final FakeRankedEntryDAO rankedEntryDAO = new FakeRankedEntryDAO();
     // Both fakes ignore the connection, and try-with-resources accepts null.
     private final SearchService service =
-            new SearchService(source, () -> null, dao, rankedEntryDAO);
+            new SearchService(source, new com.melo.db.Database() { @Override public java.sql.Connection connect() { return null; } }, dao, rankedEntryDAO);
 
     @Test
     @DisplayName("TC-11: a search returns songs and albums with title, artist, cover, and year")

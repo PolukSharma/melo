@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.melo.feed.TasteMatchDAO.TasteMatch;
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class TasteMatchDAOTest {
 
     private final TasteMatchDAO dao = new TasteMatchDAO();
-    private ConnectionSource source;
+    private Database source;
     private TasteMatchJob job;
     private long ann;
     private long ben;
@@ -46,7 +46,7 @@ class TasteMatchDAOTest {
     }
 
     private List<TasteMatch> matchesFor(long userId) throws SQLException {
-        try (Connection conn = source.get()) {
+        try (Connection conn = source.connect()) {
             return dao.findForUser(conn, userId);
         }
     }
@@ -131,7 +131,7 @@ class TasteMatchDAOTest {
         job.refreshOnce();
         assertEquals(1, matchesFor(ann).size());
 
-        try (Connection conn = source.get();
+        try (Connection conn = source.connect();
                 PreparedStatement ps = conn.prepareStatement(
                         "DELETE FROM ranked_entries WHERE user_id = ? AND item_id = ?")) {
             ps.setLong(1, ben);
@@ -152,7 +152,7 @@ class TasteMatchDAOTest {
         }
         job.refreshOnce();
 
-        try (Connection conn = source.get()) {
+        try (Connection conn = source.connect()) {
             assertThrows(IllegalArgumentException.class, () -> dao.replaceAll(conn, 0));
         }
 

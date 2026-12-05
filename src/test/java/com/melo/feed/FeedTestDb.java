@@ -2,9 +2,8 @@ package com.melo.feed;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.melo.social.ConnectionSource;
+import com.melo.db.Database;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,9 +13,7 @@ import java.sql.Statement;
  * Fixtures for the feed tests that need MySQL. They run only when MELO_DB_URL names the melo_test
  * database and are skipped otherwise, so they can never touch the real melo database.
  *
- * <p>TODO(Member 8): the rank_events and taste_matches columns follow
- * docs/feed-schema-proposal.sql, and ranked_entries is assumed to have {@code tier} and
- * {@code score} columns. Adjust the inserts below if schema.sql differs.
+ * <p>Uses database/schema_test.sql; fixtures include the ranking tier and score.
  */
 final class FeedTestDb {
 
@@ -30,18 +27,18 @@ final class FeedTestDb {
     }
 
     /** A connection source for melo_test, or skips the calling test when none is configured. */
-    static ConnectionSource source() {
+    static Database source() {
         String url = System.getenv("MELO_DB_URL");
-        assumeTrue(url != null && url.contains("/melo_test"),
+        assumeTrue(url != null && url.matches("jdbc:mysql://[^/?#]+/melo_test(?:\\?.*)?"),
                 "Set MELO_DB_URL to the melo_test database to run database tests.");
         String user = System.getenv("MELO_DB_USER");
         String password = System.getenv("MELO_DB_PASSWORD");
-        return () -> DriverManager.getConnection(url, user, password);
+        return new Database(url, user, password);
     }
 
     /** Empties every Melo table so each test starts clean. */
-    static void reset(ConnectionSource source) throws SQLException {
-        try (Connection conn = source.get(); Statement st = conn.createStatement()) {
+    static void reset(Database source) throws SQLException {
+        try (Connection conn = source.connect(); Statement st = conn.createStatement()) {
             st.execute("SET FOREIGN_KEY_CHECKS = 0");
             try {
                 for (String table : TABLES_CHILD_FIRST) {
@@ -59,7 +56,7 @@ final class FeedTestDb {
         }
     }
 
-    static long user(ConnectionSource source, String username, boolean isPublic)
+    static long user(Database source, String username, boolean isPublic)
             throws SQLException {
         return insert(source,
                 "INSERT INTO users (username, password_hash, is_public, created_at)"
@@ -67,7 +64,7 @@ final class FeedTestDb {
                 username, FAKE_HASH, isPublic);
     }
 
-    static long item(ConnectionSource source, String type, String title, String artist)
+    static long item(Database source, String type, String title, String artist)
             throws SQLException {
         return insert(source,
                 "INSERT INTO items (item_type, external_id, title, artist_name, release_year,"
@@ -76,7 +73,7 @@ final class FeedTestDb {
     }
 
     /** Adds a ranked entry at a 1-based position in the given tier (LIKED, OKAY, or DISLIKED). */
-    static void rank(ConnectionSource source, long userId, long itemId, int position, String tier)
+    static void rank(Database source, long userId, long itemId, int position, String tier)
             throws SQLException {
         double score = "LIKED".equals(tier) ? 8.0 : "OKAY".equals(tier) ? 5.0 : 2.0;
         insert(source,
@@ -85,15 +82,15 @@ final class FeedTestDb {
                 userId, itemId, position, tier, score);
     }
 
-    static void follow(ConnectionSource source, long followerId, long followeeId)
+    static void follow(Database source, long followerId, long followeeId)
             throws SQLException {
         insert(source, "INSERT INTO follows (follower_id, followee_id, created_at)"
                 + " VALUES (?, ?, UTC_TIMESTAMP(3))", followerId, followeeId);
     }
 
-    static void unfollow(ConnectionSource source, long followerId, long followeeId)
+    static void unfollow(Database source, long followerId, long followeeId)
             throws SQLException {
-        try (Connection conn = source.get();
+        try (Connection conn = source.connect();
                 PreparedStatement ps = conn.prepareStatement(
                         "DELETE FROM follows WHERE follower_id = ? AND followee_id = ?")) {
             ps.setLong(1, followerId);
@@ -103,7 +100,7 @@ final class FeedTestDb {
     }
 
     /** Stores one direction of a taste match directly, to test the For You feed on its own. */
-    static void match(ConnectionSource source, long userId, long matchedUserId)
+    static void match(Database source, long userId, long matchedUserId)
             throws SQLException {
         insert(source,
                 "INSERT INTO taste_matches (user_id, matched_user_id, shared_liked_count,"
@@ -111,9 +108,9 @@ final class FeedTestDb {
                 userId, matchedUserId);
     }
 
-    private static long insert(ConnectionSource source, String sql, Object... values)
+    private static long insert(Database source, String sql, Object... values)
             throws SQLException {
-        try (Connection conn = source.get();
+        try (Connection conn = source.connect();
                 PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             for (int i = 0; i < values.length; i++) {
                 ps.setObject(i + 1, values[i]);
