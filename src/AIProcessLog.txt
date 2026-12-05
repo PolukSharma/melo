@@ -1,0 +1,102 @@
+AI Process Log – Melo
+
+Name: Surpreet Kaur
+Course: CSCI 201
+Project: Melo – Music Ranking and Social Platform
+Role: Member 4 – Ranking Interface and Personalized Playlist
+AI Tool Used: ChatGPT
+
+1. Planning and Project Organization
+
+I used ChatGPT to assist with organizing my assigned responsibilities into development stages, identifying the necessary files, and establishing an appropriate project directory structure.
+
+I created a separate GitHub development branch to work independently without interfering with my teammates’ implementations.
+
+2. AI-Assisted Development
+
+I used ChatGPT as a development resource for implementation guidance, code drafts, JavaScript and Java concepts, and troubleshooting.
+
+My assigned components included:
+
+* Shared CSS styling and responsive navigation.
+* Music search and ranking interface.
+* Pairwise comparison interface.
+* Liked, Okay, and Disliked tier selection.
+* Tie and skip functionality.
+* Drag-and-drop reordering.
+* Re-ranking and removal confirmation.
+* Song and album filtering.
+* Personalized Top 50 playlist.
+* Java PlaylistService.
+
+I implemented and organized these components locally using Visual Studio Code. During initial development, I used sample music and browser local storage to test the interface independently while my teammates developed the backend components.
+
+3. Debugging and Troubleshooting
+
+Maven Installation:
+My initial Maven installation failed because the OpenJDK download was interrupted. With troubleshooting assistance, I checked the installation processes, verified my Java environment, and successfully completed the installation.
+
+Music Search:
+During testing, a music search did not return the expected results. I verified the sample data and refreshed the browser to load the updated JavaScript file, resolving the issue.
+
+Git Directory:
+After reopening Terminal, I noticed that I was outside the project directory. I returned to the correct repository and verified my branch, commit, and remote synchronization.
+
+4. Testing and Verification
+
+I used AI assistance to identify relevant test cases and expected behavior. I performed local testing to verify the following functionality:
+
+* JavaScript syntax validation.
+* Java 17-compatible compilation.
+* Music search using sample data.
+* Tier selection and pairwise comparisons.
+* Skip functionality.
+* Drag-and-drop reordering.
+* Removal confirmation.
+* Re-ranking.
+* Song and album filtering.
+* Local ranking persistence.
+* Playlist display and updates.
+* Java PlaylistService ordering, empty input handling, and 50-song limit.
+
+I used Node.js to check JavaScript syntax, the Java compiler to verify compatibility, and JShell to test the PlaylistService using a list of 60 elements.
+
+5. Version Control
+
+I managed my development branch using Git and committed my initial implementation.
+
+Branch: surpreet-ranking-playlist
+
+Commit: 213d278
+
+Commit message: Implement ranking interface and personalized playlist
+
+I verified that my local branch was synchronized with the remote repository.
+
+6. Team Integration and Documentation
+
+After receiving feedback from my teammates, I reviewed the latest main branch to verify the integration of shared.css, navigation.js, and the item page handoff using ranking.html?add=ITEM_ID.
+
+I confirmed that these components were present and that the integrated ranking interface used the team’s backend API instead of temporary sample data and local storage.
+
+To avoid overwriting my teammates’ changes, I preserved the integrated implementation and created a separate documentation branch.
+
+Documentation: docs/member4-ranking-playlist.md
+
+Branch: surpreet-final-integration
+
+Commit: 68776bb
+
+Pull Request: #7
+
+I successfully merged my documentation into main. Full end-to-end testing with Tomcat, MySQL, and the integrated backend remains necessary.
+
+7. Reflection on AI Usage
+
+ChatGPT served as a development resource throughout the project, assisting with implementation, technical explanations, debugging, and test preparation.
+
+My responsibilities included implementing the assigned components locally, making interface decisions, executing tests, reviewing integration changes, documenting my work, and managing version control.
+
+Through this process, I gained experience with JavaScript event handling, DOM manipulation, AJAX requests, Java collections, responsive interfaces, and collaborative software development using Git.
+
+I also learned the importance of verifying AI-assisted code through compilation and functional testing, as well as coordinating changes with teammates to avoid integration conflicts.
