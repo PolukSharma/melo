@@ -32,7 +32,7 @@ public final class AuthFilter implements Filter {
         }
         try {
             if (!signedIn && !(accountPage || staticFile || PUBLIC_API.contains(path))) {
-                if (api) throw new AccountException(401, "AUTH_REQUIRED", "Please log in to continue.", null);
+                if (api) throw new AccountException(401, "UNAUTHORIZED", "Please log in to continue.", null);
                 response.sendRedirect(request.getContextPath() + "/login.html"); return;
             }
             if (path.startsWith("/api/auth/") && !Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod())) AuthContext.verifyCsrf(request);
