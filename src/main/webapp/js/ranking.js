@@ -1,241 +1,129 @@
-// Sample music used until the search backend is connected.
-
-const sampleMusic = [
-    {
-        itemId: 101,
-        title: "Numb",
-        artist: "Linkin Park",
-        album: "Meteora",
-        releaseYear: 2003,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 102,
-        title: "In the End",
-        artist: "Linkin Park",
-        album: "Hybrid Theory",
-        releaseYear: 2000,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 103,
-        title: "The Red",
-        artist: "Chevelle",
-        album: "Wonder What's Next",
-        releaseYear: 2002,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 104,
-        title: "Send the Pain Below",
-        artist: "Chevelle",
-        album: "Wonder What's Next",
-        releaseYear: 2002,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 105,
-        title: "Sweater Weather",
-        artist: "The Neighbourhood",
-        album: "I Love You.",
-        releaseYear: 2013,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 106,
-        title: "Afraid",
-        artist: "The Neighbourhood",
-        album: "I Love You.",
-        releaseYear: 2013,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 107,
-        title: "Animal I Have Become",
-        artist: "Three Days Grace",
-        album: "One-X",
-        releaseYear: 2006,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 108,
-        title: "Never Too Late",
-        artist: "Three Days Grace",
-        album: "One-X",
-        releaseYear: 2006,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 109,
-        title: "Change (In the House of Flies)",
-        artist: "Deftones",
-        album: "White Pony",
-        releaseYear: 2000,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 110,
-        title: "Sextape",
-        artist: "Deftones",
-        album: "Diamond Eyes",
-        releaseYear: 2010,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 111,
-        title: "The Diary of Jane",
-        artist: "Breaking Benjamin",
-        album: "Phobia",
-        releaseYear: 2006,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 112,
-        title: "Breath",
-        artist: "Breaking Benjamin",
-        album: "Phobia",
-        releaseYear: 2006,
-        itemType: "song",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 113,
-        title: "Meteora",
-        artist: "Linkin Park",
-        album: "Meteora",
-        releaseYear: 2003,
-        itemType: "album",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 114,
-        title: "Wonder What's Next",
-        artist: "Chevelle",
-        album: "Wonder What's Next",
-        releaseYear: 2002,
-        itemType: "album",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 115,
-        title: "I Love You.",
-        artist: "The Neighbourhood",
-        album: "I Love You.",
-        releaseYear: 2013,
-        itemType: "album",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 116,
-        title: "One-X",
-        artist: "Three Days Grace",
-        album: "One-X",
-        releaseYear: 2006,
-        itemType: "album",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 117,
-        title: "White Pony",
-        artist: "Deftones",
-        album: "White Pony",
-        releaseYear: 2000,
-        itemType: "album",
-        albumArtUrl: ""
-    },
-    {
-        itemId: 118,
-        title: "Phobia",
-        artist: "Breaking Benjamin",
-        album: "Phobia",
-        releaseYear: 2006,
-        itemType: "album",
-        albumArtUrl: ""
-    }
-];
-
+// The server owns rankings, comparisons, tiers and scores. Nothing is stored in browser storage.
+const rankingApi = import("./api.js");
 let rankedSongs = [];
 let rankedAlbums = [];
-
+let rankingsVersion = null;
+let rankingsLoaded = false;
+let mutationBusy = false;
 let currentType = "song";
 let draggedIndex = -1;
+let searchSequence = 0;
 
-document.addEventListener("DOMContentLoaded", function () {
-
-    loadRankings();
-
-    document.getElementById("searchForm")
-        .addEventListener("submit", function (event) {
-            event.preventDefault();
-            searchMusic();
-        });
-
-    document.getElementById("songsButton")
-        .addEventListener("click", function () {
-            changeFilter("song");
-        });
-
-    document.getElementById("albumsButton")
-        .addEventListener("click", function () {
-            changeFilter("album");
-        });
-
-    displayRankedList();
-});
-
-// Temporary browser storage.
-// This will be replaced by database requests.
-
-function loadRankings() {
-
-    try {
-        rankedSongs = JSON.parse(
-            localStorage.getItem("meloDemoSongs") || "[]"
-        );
-
-        rankedAlbums = JSON.parse(
-            localStorage.getItem("meloDemoAlbums") || "[]"
-        );
-
-    } catch (error) {
-        rankedSongs = [];
-        rankedAlbums = [];
-        showMessage("Unable to load saved rankings.", "error");
-    }
+async function rankingRequest(path, options) {
+    return (await rankingApi).request(path, options);
 }
 
-function saveRankings() {
-
+document.addEventListener("DOMContentLoaded", async function () {
+    document.getElementById("searchForm").addEventListener("submit", function (event) {
+        event.preventDefault(); searchMusic();
+    });
+    document.getElementById("songsButton").addEventListener("click", () => changeFilter("song"));
+    document.getElementById("albumsButton").addEventListener("click", () => changeFilter("album"));
+    document.getElementById("refreshRankings").addEventListener("click", refreshRankings);
     try {
+        await loadRankings();
+        const url = new URL(window.location.href);
+        const itemId = url.searchParams.get("add");
+        if (itemId !== null) {
+            if (!/^[1-9][0-9]*$/.test(itemId)) throw new Error("The music item ID is invalid.");
+            const item = await rankingRequest("api/item?itemId=" + encodeURIComponent(itemId));
+            changeFilter(item.itemType);
+            addItem(item);
+            url.searchParams.delete("add");
+            window.history.replaceState(null, "", url);
+        }
+    } catch (error) { showMessage(error.message, "error"); }
+});
 
-        localStorage.setItem(
-            "meloDemoSongs",
-            JSON.stringify(rankedSongs)
-        );
+window.addEventListener("focus", function () {
+    if (rankingSession === null && !mutationBusy) refreshRankings();
+});
 
-        localStorage.setItem(
-            "meloDemoAlbums",
-            JSON.stringify(rankedAlbums)
-        );
+async function loadRankings() {
+    const data = await rankingRequest("api/ranking");
+    if (!data || !Array.isArray(data.songs) || !Array.isArray(data.albums) || !Number.isSafeInteger(data.version))
+        throw new Error("Unable to read your rankings. Please refresh.");
+    rankedSongs = data.songs;
+    rankedAlbums = data.albums;
+    rankingsVersion = data.version;
+    rankingsLoaded = true;
+    displayRankedList();
+}
 
-        return true;
+async function refreshRankings() {
+    if (rankingSession !== null || mutationBusy) return;
+    mutationBusy = true; displayRankedList();
+    try { await loadRankings(); showMessage("", ""); }
+    catch (error) { rankingsLoaded = false; showMessage(error.message, "error"); }
+    finally { mutationBusy = false; displayRankedList(); }
+}
 
+async function searchMusic() {
+    const sequence = ++searchSequence;
+    const query = document.getElementById("searchInput").value.trim();
+    const message = document.getElementById("searchMessage");
+    document.getElementById("searchResults").replaceChildren();
+    if (!query) { message.textContent = "Enter a song, album, or artist."; return; }
+    message.textContent = "Searching…";
+    try {
+        const data = await rankingRequest("api/search?q=" + encodeURIComponent(query) + "&type=" + currentType);
+        if (sequence !== searchSequence) return;
+        displaySearchResults(data.items);
+        if (data.message) message.textContent = data.message;
+    } catch (error) { if (sequence === searchSequence) message.textContent = error.message; }
+}
+
+function refreshSearch() {
+    if (document.getElementById("searchInput").value.trim()) searchMusic();
+}
+
+function addItem(item) {
+    if (!rankingsLoaded) { showMessage("Refresh your rankings before adding music.", "error"); return; }
+    if (mutationBusy) return;
+    if (isRanked(item)) { showMessage("This item is already ranked. Use Re-rank below.", ""); return; }
+    startRanking(item, false);
+}
+
+async function mutateRanking(route, body, success) {
+    mutationBusy = true; displayRankedList();
+    let saved = false;
+    try {
+        await rankingRequest("api/ranking/" + route, {method: "POST", body});
+        saved = true;
+        await loadRankings();
+        refreshSearch();
+        showMessage(success, "success");
     } catch (error) {
+        if (saved) {
+            rankingsLoaded = false;
+            showMessage("Saved, but the updated list could not load. Use Refresh rankings.", "error");
+        } else {
+            if (error.status === 409) {
+                try { await loadRankings(); } catch { rankingsLoaded = false; }
+            }
+            showMessage(error.message, "error");
+        }
+    } finally { mutationBusy = false; displayRankedList(); }
+}
 
-        showMessage("Unable to save rankings.", "error");
-        return false;
+async function moveItem(fromIndex, toIndex) {
+    if (rankingSession !== null || mutationBusy || !rankingsLoaded) return;
+    const list = getRankedList(currentType);
+    if (fromIndex === toIndex || !list[fromIndex] || !list[toIndex]) return;
+    if (!list[fromIndex].tier || list[fromIndex].tier !== list[toIndex].tier) {
+        showMessage("Use Re-rank to move an item to a different tier.", "error"); return;
     }
+    await mutateRanking("move", {itemId: list[fromIndex].itemId, position: toIndex + 1, version: rankingsVersion}, "Ranking updated.");
+}
+
+async function removeItem(item) {
+    if (rankingSession !== null || mutationBusy || !rankingsLoaded) return;
+    if (!confirm("Remove " + item.title + " from your rankings?")) return;
+    await mutateRanking("remove", {itemId: item.itemId, version: rankingsVersion}, item.title + " was removed.");
+}
+
+function rerankItem(item) {
+    if (!mutationBusy && rankingsLoaded) startRanking(item, true);
 }
 
 function getRankedList(type) {
@@ -255,40 +143,6 @@ function showMessage(text, type) {
         message.className = "success-message";
     } else {
         message.className = "muted";
-    }
-}
-
-// Music search
-
-function searchMusic() {
-
-    const query = document.getElementById("searchInput")
-        .value.trim().toLowerCase();
-
-    if (query === "") {
-
-        document.getElementById("searchResults").innerHTML = "";
-
-        document.getElementById("searchMessage").textContent =
-            "Enter a song, album, or artist.";
-
-        return;
-    }
-
-    const results = sampleMusic.filter(function (item) {
-
-        return item.title.toLowerCase().includes(query)
-            || item.artist.toLowerCase().includes(query)
-            || item.album.toLowerCase().includes(query);
-    });
-
-    displaySearchResults(results);
-}
-
-function refreshSearch() {
-
-    if (document.getElementById("searchInput").value.trim()) {
-        searchMusic();
     }
 }
 
@@ -388,17 +242,6 @@ function isRanked(item) {
     });
 }
 
-function addItem(item) {
-
-    if (isRanked(item)) {
-        return;
-    }
-
-    startRanking(item, false);
-}
-
-// Ranked list display
-
 function changeFilter(type) {
 
     currentType = type;
@@ -417,6 +260,7 @@ function changeFilter(type) {
     albumsButton.setAttribute("aria-pressed", type === "album");
 
     displayRankedList();
+    refreshSearch();
 }
 
 function displayRankedList() {
@@ -427,7 +271,7 @@ function displayRankedList() {
     container.innerHTML = "";
 
     document.getElementById("rankCount").textContent =
-        list.length + " ranked";
+        rankingsLoaded ? list.length + " ranked" : "Not loaded";
 
     if (list.length === 0) {
 
@@ -435,7 +279,7 @@ function displayRankedList() {
 
         message.className = "empty-state";
         message.textContent =
-            "No ranked " + currentType + "s yet. Search to get started.";
+            rankingsLoaded ? "No ranked " + currentType + "s yet. Search to get started." : "Your rankings have not loaded. Use Refresh rankings to try again.";
 
         container.appendChild(message);
 
@@ -447,7 +291,7 @@ function displayRankedList() {
         const row = document.createElement("div");
 
         row.className = "ranked-item";
-        row.draggable = rankingSession === null;
+        row.draggable = rankingSession === null && !mutationBusy && rankingsLoaded;
 
         const rank = document.createElement("span");
         rank.className = "rank-number";
@@ -465,7 +309,7 @@ function displayRankedList() {
 
         const tier = document.createElement("p");
         tier.className = "item-type";
-        tier.textContent = item.tier || "";
+        tier.textContent = item.tier ? item.tier + (item.score == null ? "" : " · " + Number(item.score).toFixed(1)) + (item.tieGroup == null ? "" : " · tied") : "Not yet rated";
 
         info.appendChild(title);
         info.appendChild(artist);
@@ -508,12 +352,12 @@ function displayRankedList() {
 
         removeButton.className = "btn btn-danger small-button";
 
-        const busy = rankingSession !== null;
+        const busy = rankingSession !== null || mutationBusy || !rankingsLoaded;
 
-        upButton.disabled = busy || index === 0
+        upButton.disabled = busy || !item.tier || index === 0
             || list[index - 1].tier !== item.tier;
 
-        downButton.disabled = busy || index === list.length - 1
+        downButton.disabled = busy || !item.tier || index === list.length - 1
             || list[index + 1].tier !== item.tier;
 
         rerankButton.disabled = busy;
@@ -548,13 +392,11 @@ function createActionButton(text, label, action) {
     return button;
 }
 
-// Drag and drop
-
 function addDragEvents(row, index) {
 
     row.addEventListener("dragstart", function (event) {
 
-        if (rankingSession !== null) {
+        if (rankingSession !== null || mutationBusy || !rankingsLoaded) {
             event.preventDefault();
             return;
         }
@@ -607,109 +449,4 @@ function addDragEvents(row, index) {
                 element.classList.remove("drag-over");
             });
     });
-}
-
-function moveItem(fromIndex, toIndex) {
-
-    if (rankingSession !== null) {
-        return;
-    }
-
-    const list = getRankedList(currentType);
-
-    if (fromIndex < 0 || toIndex < 0
-        || fromIndex >= list.length
-        || toIndex >= list.length
-        || fromIndex === toIndex) {
-
-        return;
-    }
-
-    // Keep tier order consistent until the team
-    // agrees on moving items across tiers.
-
-    if (list[fromIndex].tier !== list[toIndex].tier) {
-
-        showMessage(
-            "Use Re-rank to move an item to a different tier.",
-            "error"
-        );
-
-        return;
-    }
-
-    const previousList = list.slice();
-
-    const item = list.splice(fromIndex, 1)[0];
-
-    list.splice(toIndex, 0, item);
-
-    if (!saveRankings()) {
-
-        list.splice(0, list.length, ...previousList);
-
-        displayRankedList();
-
-        return;
-    }
-
-    displayRankedList();
-
-    showMessage("Ranking updated.", "success");
-}
-
-// Remove and re-rank
-
-function removeItem(item) {
-
-    if (rankingSession !== null) {
-        return;
-    }
-
-    const confirmed = confirm(
-        "Remove " + item.title + " from your rankings?"
-    );
-
-    if (!confirmed) {
-        return;
-    }
-
-    const list = getRankedList(item.itemType);
-
-    const index = list.findIndex(function (rankedItem) {
-        return rankedItem.itemId === item.itemId;
-    });
-
-    if (index === -1) {
-        return;
-    }
-
-    const removedItem = list.splice(index, 1)[0];
-
-    if (!saveRankings()) {
-
-        list.splice(index, 0, removedItem);
-
-        displayRankedList();
-
-        return;
-    }
-
-    displayRankedList();
-
-    refreshSearch();
-
-    showMessage(
-        item.title + " was removed.",
-        "success"
-    );
-}
-
-function rerankItem(item) {
-
-    if (rankingSession !== null) {
-        return;
-    }
-
-    startRanking(item, true);
 }

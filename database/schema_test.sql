@@ -13,6 +13,7 @@ SET time_zone = '+00:00';
 CREATE TABLE users (
     user_id BIGINT NOT NULL AUTO_INCREMENT,
     username VARCHAR(20) NOT NULL,
+    ranking_version BIGINT NOT NULL DEFAULT 0,
     password_hash VARCHAR(255) NOT NULL,
     is_public TINYINT NOT NULL DEFAULT 1,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -51,13 +52,15 @@ CREATE TABLE items (
 );
 
 -- A user can rank each item once. Positions are 1-based.
--- TODO: finalize tie storage and whether re-ranking changes added_at.
+-- Positions are sequential within songs or albums; contiguous ties share tie_group_id.
+-- Re-ranking refreshes added_at. Reordering preserves it. Group IDs are local tokens, not foreign keys.
 -- TODO: make tier and score NOT NULL after updating the ranking writes and fixtures.
 CREATE TABLE ranked_entries (
     entry_id BIGINT NOT NULL AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
     item_id BIGINT NOT NULL,
     position INT NOT NULL,
+    tie_group_id BIGINT NULL DEFAULT NULL,
     tier VARCHAR(8) NULL DEFAULT NULL,
     score DECIMAL(3,1) NULL DEFAULT NULL,
     added_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

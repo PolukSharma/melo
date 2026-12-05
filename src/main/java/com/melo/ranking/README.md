@@ -1,29 +1,63 @@
-# Ranking backend
+# Ranking integration
 
-## Implemented
+RankingServlet exposes authenticated JSON under api/ranking. Every mutation verifies the existing
+session CSRF token through AuthContext. The shared api.js client supplies it. The acting user always
+comes from the session; no request-supplied userId is used.
 
-- `RankingSession` performs in-memory binary insertion, skip, tie, and re-rank comparisons.
-- `TierSpan` finds the insertion boundaries for an ordered Liked/Okay/Disliked list, including
-  empty tiers.
-- `ScoreMath` calculates a tier score; `TierScoreRecalculator` recalculates ordered tie groups
-  without assuming how ties are stored; `RankedEntry` validates a persisted entry's IDs, position,
-  timestamp, tier, and one-decimal score.
-- `RankedEntryDAO` reads ranked lists, shared items, and the user's already-ranked item IDs. It
-  accepts a caller-owned connection and applies the shared visibility SQL to other users' lists.
+## Endpoints
 
-The service, servlet, write transactions, and endpoint examples are not documented as contracts
-yet. Agree their request/response shapes with Member 4 before publishing them.
+- GET api/ranking: {version, songs: [...], albums: [...]} for the signed-in user.
+- POST api/ranking/start: {itemId, tier, rerank}. Tier accepts liked/okay/disliked (case insensitive).
+- POST api/ranking/answer: {sessionId, step, choice}, with NEW / OTHER / TIE.
+- POST api/ranking/skip: {sessionId, step}.
+- POST api/ranking/cancel: {sessionId}.
+- POST api/ranking/move: {itemId, position, version}. Position is 1-based within the item's type.
+- POST api/ranking/remove: {itemId, version}.
+- GET api/playlist: the first 50 songs from the same persisted list, through PlaylistService.
 
-## Pending integration decisions
+Responses use the existing {ok,data}/{ok,error} envelope. A comparison response includes sessionId,
+step, finished, item, otherItem (when unfinished), comparisons and estimatedComparisons.
+Unfinished comparisons are held in the HTTP session, expire after 15 minutes and are abandoned on
+session loss/server restart. Starting another flow supersedes an abandoned one. No data is changed
+until a flow finishes. The browser sends choices; the Java RankingSession determines insertion.
 
-- **Member 8:** finalize tier, tie-group, score, item-type/list-position storage and database
-  connection setup before implementing database writes. Tie metadata is deliberately absent from
-  `RankedEntry` until the storage decision is final.
-- **Member 6:** provide the `RankEventDAO` API so add, move, and remove events can be written in the
-  same transaction as list changes.
-- **Member 7:** confirm whether a re-rank refreshes `added_at` for the 30-day window.
-- **Member 4:** agree the comparison-state JSON and endpoint contract before adding the servlet.
-- **Member 8:** update `melo_test` fixtures if the final schema adds required ranking columns.
+## DAO and transactions
 
-Pure ranking tests are in `src/test/java/com/melo/ranking/`. Ranked-entry SQL integration tests use
-the social test fixtures and run only when `MELO_DB_URL` points to `melo_test`.
+RankedEntryDAO keeps the existing read queries and adds bound-parameter reads/writes for ranking
+versions, complete type lists, positions, tiers, scores and tie tokens. RankingService owns the JDBC
+connection and transaction. All connections come from Database directly; no pool or adapter is used.
+
+On completion/move/remove the service locks the user's row, checks ranking_version, writes the
+list and recalculated scores, inserts the RankEvent on the SAME connection, increments the version
+and commits once. Failure rolls back. Chart caches are invalidated after commit. A stale flow or
+reorder returns 409 instead of overwriting a different tab's update. Steps and flow IDs reject stale
+or repeated comparison submissions. Events describe the explicitly edited item; shifted neighbors
+do not create additional feed entries. Re-ranking creates a move event even when its position stays
+the same, because its tier/score may change.
+
+## Draft storage choices
+
+Positions remain sequential and separate for songs/albums. Contiguous tied items share a nullable
+tie_group_id token within that list. The token is not a foreign key; a representative item may be
+removed without destroying a surviving tie. A comparison uses one representative per tie group.
+Scores are recalculated across preference levels in each tier; every member of a tie gets the same
+score. Moving an item breaks its own tie and snaps outside another tie group rather than splitting
+that group. Cross-tier changes use Re-rank. Singleton tie tokens are cleaned up during scoring.
+
+Tier enum names are stored uppercase; API display tiers are lowercase to match Surpreet's CSS.
+Re-ranking refreshes added_at for the chart window. Plain reordering preserves it. These are draft
+choices that can be revised together with the ranking author. Existing NULL-tier rows remain unrated
+and can be re-ranked or removed; their ratings are not invented by a migration. New completions always
+write a tier and score. TODO: backfill remaining legacy rows before making both columns NOT NULL.
+
+## UI and tests
+
+Surpreet's markup/renderers are retained. Search, comparison, reorder, remove and playlist loads use
+real endpoints; sample IDs and localStorage persistence are removed. ranking.html?add=N supports the
+existing item/search handoff. The shared menu is present on every signed-in page and uses the existing
+auth client for logout. No frontend framework or build step is added.
+
+RankingListsTest covers insertion boundaries, ties, tier boundaries, reranking and score updates.
+RankingServiceTest covers ownership of the transaction, event failures, abandonment, stale versions,
+repeated answers and removal. RankingDatabaseTest runs on the exact melo_test database and verifies
+real SQL persistence, ties, version conflicts and rollback when event storage fails.

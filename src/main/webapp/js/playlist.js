@@ -1,65 +1,27 @@
-const MAX_PLAYLIST_SIZE = 50;
+let playlistSequence = 0;
+document.addEventListener("DOMContentLoaded", loadPlaylist);
+window.addEventListener("pageshow", event => { if (event.persisted) loadPlaylist(); });
+window.addEventListener("focus", loadPlaylist);
 
-document.addEventListener("DOMContentLoaded", function () {
-
-    loadPlaylist();
-});
-
-// Reload the playlist when returning to this page.
-
-window.addEventListener("pageshow", function (event) {
-
-    if (event.persisted) {
-        loadPlaylist();
-    }
-});
-
-// Update if rankings change in another browser tab.
-
-window.addEventListener("storage", function (event) {
-
-    if (event.key === "meloDemoSongs" || event.key === null) {
-        loadPlaylist();
-    }
-});
-
-function loadPlaylist() {
-
+async function loadPlaylist() {
+    const sequence = ++playlistSequence;
     const message = document.getElementById("playlistMessage");
-
-    message.textContent = "";
-
+    message.textContent = "Loading your playlist…";
     try {
-
-        // Temporary storage until RankingServlet is connected.
-
-        const savedSongs = JSON.parse(
-            localStorage.getItem("meloDemoSongs") || "[]"
-        );
-
-        const songs = savedSongs.filter(function (item) {
-            return item.itemType === "song";
-        });
-
-        // Rankings are already stored in preference order.
-
-        const playlist = songs.slice(0, MAX_PLAYLIST_SIZE);
-
-        displayPlaylist(playlist);
-
+        const api = await import("./api.js");
+        const songs = await api.request("api/playlist");
+        if (sequence !== playlistSequence) return;
+        if (!Array.isArray(songs)) throw new Error("Unable to read your playlist.");
+        displayPlaylist(songs);
+        message.textContent = "";
     } catch (error) {
-
+        if (sequence !== playlistSequence) return;
         document.getElementById("playlistTable").hidden = true;
         document.getElementById("playlistEmpty").hidden = true;
-        document.getElementById("playlistList").innerHTML = "";
-
-        document.getElementById("playlistCount").textContent =
-            "Playlist unavailable";
-
+        document.getElementById("playlistList").replaceChildren();
+        document.getElementById("playlistCount").textContent = "Playlist unavailable";
         message.className = "error-message";
-
-        message.textContent =
-            "Unable to load your playlist. Please try again.";
+        message.textContent = error.message;
     }
 }
 

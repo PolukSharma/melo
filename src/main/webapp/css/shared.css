@@ -68,6 +68,8 @@ select:focus-visible {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
     padding: 16px 32px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
@@ -83,7 +85,8 @@ select:focus-visible {
 .nav-links {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 18px;
+    flex-wrap: wrap;
 }
 
 .nav-link {
@@ -211,11 +214,8 @@ input::placeholder {
     }
 
     .nav-links {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        justify-content: space-around;
+        width: 100%;
+        justify-content: flex-start;
         flex-wrap: wrap;
         gap: 10px;
         padding: 12px;
@@ -229,7 +229,7 @@ input::placeholder {
     }
 
     .container {
-        padding: 20px 16px 120px;
+        padding: 20px 16px;
     }
 
     .panel {

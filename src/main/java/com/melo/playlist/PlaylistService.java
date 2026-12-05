@@ -1,4 +1,4 @@
-package services;
+package com.melo.playlist;
 
 import java.util.ArrayList;
 import java.util.List;

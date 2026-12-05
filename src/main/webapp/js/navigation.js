@@ -13,8 +13,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 <a class="nav-link" href="ranking.html">Ranking</a>
                 <a class="nav-link" href="friends.html">Friends</a>
                 <a class="nav-link" href="explore.html">Explore</a>
+                <a class="nav-link" href="community-chart.html">Charts</a>
                 <a class="nav-link" href="playlist.html">Playlist</a>
                 <a class="nav-link" href="profile.html">Profile</a>
+                <a class="nav-link" href="account.html">Account</a>
 
                 <button class="logout-button" id="logoutButton">
                     Log out
@@ -37,18 +39,13 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 async function logout() {
+    const button = document.getElementById("logoutButton");
+    button.disabled = true;
     try {
-        const response = await fetch("api/auth/logout", {
-            method: "POST",
-            credentials: "same-origin"
-        });
-
-        if (!response.ok && response.status !== 401) {
-            throw new Error("Logout failed.");
-        }
-
-        window.location.replace("login.html");
+        const api = await import("./api.js");
+        await api.logout();
     } catch (error) {
-        alert("Unable to log out. Please try again.");
+        button.disabled = false;
+        alert(error.message || "Unable to log out. Please try again.");
     }
 }

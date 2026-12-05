@@ -1,144 +1,105 @@
-// Temporary ranking simulation for frontend development.
-// The Java ranking service will replace these calculations.
-
+// Comparison choices are sent to Java's RankingSession. Abandoning a flow writes nothing.
 let rankingSession = null;
 
 function startRanking(item, isRerank) {
-
-    if (rankingSession !== null) {
-
-        showMessage(
-            "Finish or cancel the current ranking first.",
-            "error"
-        );
-
-        return;
+    if (rankingSession !== null || mutationBusy) {
+        showMessage("Finish or cancel the current ranking first.", "error"); return;
     }
-
-    rankingSession = {
-        item: { ...item },
-        isRerank: isRerank,
-        tier: null,
-        candidates: [],
-        low: 0,
-        high: 0,
-        pendingIndex: -1,
-        skippedIds: [],
-        comparisons: 0,
-        tiedItem: null
-    };
-
-    const container = document.getElementById("selectedItem");
-
-    displayComparisonItem(container, item);
-
+    if (!rankingsLoaded) { showMessage("Refresh your rankings first.", "error"); return; }
+    rankingSession = {item, isRerank, server: null};
+    displayComparisonItem(document.getElementById("selectedItem"), item);
     showMessage("", "");
-
+    document.getElementById("comparisonPanel").hidden = true;
     document.getElementById("tierPanel").hidden = false;
-
     displayRankedList();
-
-    document.getElementById("tierPanel")
-        .scrollIntoView({ behavior: "smooth" });
-
+    document.getElementById("tierPanel").scrollIntoView({behavior: "smooth"});
     document.querySelector("#tierPanel button").focus();
 }
 
-function selectTier(tier) {
-
-    if (rankingSession === null || rankingSession.tier !== null) {
-        return;
-    }
-
-    rankingSession.tier = tier;
-
-    const list = getRankedList(rankingSession.item.itemType);
-
-    // Exclude the item being re-ranked from comparisons.
-
-    rankingSession.candidates = list.filter(function (item) {
-
-        return item.tier === tier
-            && item.itemId !== rankingSession.item.itemId;
-    });
-
-    rankingSession.low = 0;
-
-    rankingSession.high = rankingSession.candidates.length;
-
-    document.getElementById("tierPanel").hidden = true;
-
-    showNextPair();
+function comparisonBusy(busy) {
+    mutationBusy = busy;
+    document.querySelectorAll("#tierPanel button, #comparisonPanel button").forEach(button => { button.disabled = busy; });
+    document.getElementById("refreshRankings").disabled = busy || rankingSession !== null;
+    displayRankedList();
 }
 
-function showNextPair() {
+async function selectTier(tier) {
+    if (!rankingSession || rankingSession.server || mutationBusy) return;
+    comparisonBusy(true);
+    try {
+        const state = await rankingRequest("api/ranking/start", {method: "POST", body: {
+            itemId: rankingSession.item.itemId, tier, rerank: rankingSession.isRerank
+        }});
+        await showServerStep(state);
+    } catch (error) { await comparisonFailed(error); }
+    finally { comparisonBusy(false); }
+}
 
-    const session = rankingSession;
-
-    if (session === null) {
-        return;
-    }
-
-    if (session.low >= session.high) {
-
-        finishRanking();
-        return;
-    }
-
-    const middle = Math.floor(
-        (session.low + session.high) / 2
-    );
-
-    let nextIndex = -1;
-    let shortestDistance = Infinity;
-
-    for (let i = session.low; i < session.high; i++) {
-
-        const item = session.candidates[i];
-
-        if (!session.skippedIds.includes(item.itemId)) {
-
-            const distance = Math.abs(i - middle);
-
-            if (distance < shortestDistance) {
-
-                shortestDistance = distance;
-                nextIndex = i;
-            }
+async function showServerStep(state) {
+    if (state.finished) {
+        rankingSession = null;
+        hideComparison();
+        try {
+            await loadRankings(); refreshSearch();
+            showMessage(state.item.title + " was ranked.", "success");
+        } catch {
+            rankingsLoaded = false;
+            showMessage("Saved, but the updated list could not load. Use Refresh rankings.", "error");
         }
-    }
-
-    if (nextIndex === -1) {
-
-        finishRanking();
         return;
     }
-
-    session.pendingIndex = nextIndex;
-
-    const otherItem = session.candidates[nextIndex];
-
-    displayComparisonItem(
-        document.getElementById("newItemCard"),
-        session.item,
-        "new"
-    );
-
-    displayComparisonItem(
-        document.getElementById("otherItemCard"),
-        otherItem,
-        "other"
-    );
-
-    document.getElementById("comparisonProgress").textContent =
-        "Comparison " + (session.comparisons + 1);
-
+    rankingSession.server = state;
+    document.getElementById("tierPanel").hidden = true;
     document.getElementById("comparisonPanel").hidden = false;
+    displayComparisonItem(document.getElementById("newItemCard"), state.item, "new");
+    displayComparisonItem(document.getElementById("otherItemCard"), state.otherItem, "other");
+    document.getElementById("comparisonProgress").textContent = "Comparison " + (state.step + 1);
+    document.getElementById("comparisonPanel").scrollIntoView({behavior: "smooth"});
+}
 
-    document.getElementById("comparisonPanel")
-        .scrollIntoView({ behavior: "smooth" });
+async function submitComparison(route, choice) {
+    if (!rankingSession?.server || mutationBusy) return;
+    const state = rankingSession.server;
+    comparisonBusy(true);
+    try {
+        await showServerStep(await rankingRequest("api/ranking/" + route, {method: "POST", body: {
+            sessionId: state.sessionId, step: state.step, ...(choice ? {choice} : {})
+        }}));
+    } catch (error) { await comparisonFailed(error); }
+    finally { comparisonBusy(false); }
+}
 
-    document.querySelector("#newItemCard button").focus();
+function answerComparison(choice) {
+    const answers = {new: "NEW", other: "OTHER", tie: "TIE"};
+    if (answers[choice]) return submitComparison("answer", answers[choice]);
+}
+
+function skipComparison() { return submitComparison("skip"); }
+
+function hideComparison() {
+    document.getElementById("tierPanel").hidden = true;
+    document.getElementById("comparisonPanel").hidden = true;
+}
+
+async function comparisonFailed(error) {
+    const id = rankingSession?.server?.sessionId;
+    rankingSession = null; hideComparison();
+    if (id) {
+        try { await rankingRequest("api/ranking/cancel", {method: "POST", body: {sessionId: id}}); } catch { /* A new start supersedes an abandoned flow. */ }
+    }
+    try { await loadRankings(); } catch { rankingsLoaded = false; }
+    showMessage(error.message, "error");
+}
+
+async function cancelRanking() {
+    if (!rankingSession || mutationBusy) return;
+    const id = rankingSession.server?.sessionId;
+    rankingSession = null; hideComparison(); comparisonBusy(true);
+    try {
+        if (id) await rankingRequest("api/ranking/cancel", {method: "POST", body: {sessionId: id}});
+        showMessage("Ranking cancelled.", "");
+    } catch (error) { showMessage(error.message, "error"); }
+    finally { comparisonBusy(false); }
 }
 
 function displayComparisonItem(container, item, choice) {
@@ -175,174 +136,4 @@ function displayComparisonItem(container, item, choice) {
 
         container.appendChild(button);
     }
-}
-
-function answerComparison(choice) {
-
-    const session = rankingSession;
-
-    if (session === null || session.pendingIndex < 0) {
-        return;
-    }
-
-    if (choice === "new") {
-
-        session.high = session.pendingIndex;
-
-    } else if (choice === "other") {
-
-        session.low = session.pendingIndex + 1;
-
-    } else if (choice === "tie") {
-
-        session.tiedItem =
-            session.candidates[session.pendingIndex];
-
-        session.low = session.pendingIndex + 1;
-
-        finishRanking();
-        return;
-
-    } else {
-
-        return;
-    }
-
-    session.comparisons++;
-
-    showNextPair();
-}
-
-function skipComparison() {
-
-    const session = rankingSession;
-
-    if (session === null || session.pendingIndex < 0) {
-        return;
-    }
-
-    const skippedItem =
-        session.candidates[session.pendingIndex];
-
-    session.skippedIds.push(skippedItem.itemId);
-
-    session.comparisons++;
-
-    showNextPair();
-}
-
-function finishRanking() {
-
-    const session = rankingSession;
-
-    if (session === null) {
-        return;
-    }
-
-    const item = session.item;
-
-    item.tier = session.tier;
-
-    delete item.tiedWith;
-
-    const list = getRankedList(item.itemType);
-
-    const previousList = list.slice();
-
-    // Remove the original item only after comparisons finish.
-
-    if (session.isRerank) {
-
-        const oldIndex = list.findIndex(function (entry) {
-            return entry.itemId === item.itemId;
-        });
-
-        if (oldIndex !== -1) {
-            list.splice(oldIndex, 1);
-        }
-    }
-
-    const tierOrder = {
-        liked: 0,
-        okay: 1,
-        disliked: 2
-    };
-
-    let position = 0;
-
-    // Find the beginning of the selected tier.
-
-    while (position < list.length &&
-           tierOrder[list[position].tier] < tierOrder[item.tier]) {
-
-        position++;
-    }
-
-    position += session.low;
-
-    if (session.tiedItem !== null) {
-
-        item.tiedWith = session.tiedItem.itemId;
-    }
-
-    list.splice(position, 0, item);
-
-    // Restore the previous list if saving fails.
-
-    if (!saveRankings()) {
-
-        list.splice(0, list.length, ...previousList);
-
-        closeRankingPanels();
-
-        changeFilter(item.itemType);
-
-        refreshSearch();
-
-        showMessage(
-            "Unable to save. Your previous rankings were restored.",
-            "error"
-        );
-
-        return;
-    }
-
-    closeRankingPanels();
-
-    changeFilter(item.itemType);
-
-    refreshSearch();
-
-    if (session.isRerank) {
-
-        showMessage(
-            item.title + " was re-ranked.",
-            "success"
-        );
-
-    } else {
-
-        showMessage(
-            item.title + " was added to your rankings.",
-            "success"
-        );
-    }
-}
-
-function cancelRanking() {
-
-    closeRankingPanels();
-
-    displayRankedList();
-
-    showMessage("Ranking canceled.", "");
-}
-
-function closeRankingPanels() {
-
-    rankingSession = null;
-
-    document.getElementById("tierPanel").hidden = true;
-
-    document.getElementById("comparisonPanel").hidden = true;
 }

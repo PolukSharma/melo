@@ -7,7 +7,7 @@ import java.time.Instant;
 /**
  * Persisted ranking data for one user-item pair. Positions are 1-based, as in the database.
  *
- * <p>TODO(Member 8): finalize the tie-group representation before adding tie metadata here.
+ * <p>Durable ties use ranked_entries.tie_group_id. RankingService exposes tie groups in its list DTO.
  */
 public record RankedEntry(long entryId, long userId, long itemId, int position,
         RankingTier tier, BigDecimal score, Instant addedAt) {

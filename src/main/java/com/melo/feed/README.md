@@ -81,7 +81,7 @@ stored once per direction. A failed run rolls back and leaves the old matches in
 
 ## Handoffs: one spot per teammate
 
-- **Member 3 (ranking)**: write the event in the same transaction as the list change:
+- **Ranking (integrated)**: RankingService writes the event in the same transaction as the list change:
   ```java
   RankEventDAO events = new RankEventDAO();
   events.insert(conn, RankEvent.added(userId, itemId, newPlace));
@@ -90,7 +90,7 @@ stored once per direction. A failed run rolls back and leaves the old matches in
   ```
   Places are the 1-based place within that type's list, as a profile shows it. `insert` throws
   `IllegalArgumentException` for an impossible event (for example a remove with a new place).
-  Replace the `TODO(Member 6)` in `RankedEntryDAO` once the writes exist.
+  Add, re-rank, move and remove now use this transaction boundary.
 - **Member 5 (social)**: `friends.html` now loads `css/feed.css` and `js/feed.js` (three lines,
   where your `TODO(Member 6)` pointed). `feed.js` uses `window.MeloSocial` from `social-api.js`
   (`get`, `el`, `showStatus`, `coverImage`, `profileLink`), so keep those names.

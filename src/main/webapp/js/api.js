@@ -11,7 +11,7 @@ export class ApiError extends Error {
 export async function request(path, {method = 'GET', body, redirectOn401 = true} = {}) {
   const headers = {Accept: 'application/json'};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (path.replace(/^\//, '').startsWith('api/auth/') && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     if (!csrfToken) await session();
     headers['X-CSRF-Token'] = csrfToken;
   }

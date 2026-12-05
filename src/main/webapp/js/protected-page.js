@@ -1,4 +1,4 @@
-import {me, logout} from './api.js';
+import {me} from './api.js';
 
 // Keep account content hidden while revalidating a page restored from browser history.
 const content = document.querySelector('#account-content');
@@ -19,11 +19,3 @@ async function checkSession() {
 window.addEventListener('pagehide', () => { content.hidden = true; });
 window.addEventListener('pageshow', checkSession);
 retry.addEventListener('click', checkSession);
-document.querySelector('#logout').addEventListener('click', async event => {
-  event.currentTarget.disabled = true;
-  try { await logout(); }
-  catch (error) {
-    message.textContent = error.message; message.hidden = false;
-    document.querySelector('#logout').disabled = false;
-  }
-});

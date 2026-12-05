@@ -9,7 +9,7 @@ Database.getConnection(url, user, password) or new Database(url, user, password)
 Every caller closes its connection with try-with-resources. There is no pool or connection adapter.
 Services and tests accept Database directly. Driver loading and UTC properties are centralized here.
 
-## Existing database with the original four tables
+## Existing database upgrades
 
 Stop Tomcat and back up the database. Run this migration ONCE on each existing database:
 
@@ -22,6 +22,16 @@ Replace YOUR_USER with a MySQL account allowed to create tables and indexes. The
 is only for an existing test database. This migration adds rank_events, taste_matches and the
 (item_id, tier, user_id) ranking index. It preserves the four existing tables and their data.
 MySQL DDL commits as it runs: if it fails halfway, inspect what succeeded before rerunning it.
+
+If Keith's tables already exist, do not rerun 001. Apply the NEW ranking migration once:
+
+```bash
+mysql -u YOUR_USER -p melo < database/migrations/002_ranking.sql
+mysql -u YOUR_USER -p melo_test < database/migrations/002_ranking.sql
+```
+
+002 adds users.ranking_version and ranked_entries.tie_group_id without changing existing ratings.
+Apply 001 then 002 if starting from the old four-table draft. A new install uses only the full schema.
 
 ## Fresh installation
 
@@ -49,8 +59,10 @@ The test script differs only in its CREATE DATABASE and USE statements.
   the same columns. A future account-deletion transaction must delete its match rows explicitly.
 - Existing unrated rankings retain NULL tier/score; no user's rating is invented. They do not
   count as shared LIKED items. Completed test ranking fixtures supply a tier and score.
-- TODO: finalize persisted tie groups and ranking timestamp semantics with the ranking author.
-  Make tier and score NOT NULL only after completing ranking writes and backfilling existing rows.
+- Draft tie storage uses a nullable tie_group_id token on contiguous entries; positions stay sequential
+  within songs/albums. Scores count tie groups as preference levels. Re-ranking refreshes added_at;
+  reordering preserves it. See the ranking README. TODO: backfill old unrated rows before making tier
+  and score NOT NULL.
 
 ## Background jobs
 
@@ -67,15 +79,13 @@ Create/apply the schema before starting Tomcat.
 VisibilityPolicy invalidates chart caches after privacy/follow changes. Taste matching rebuilds
 its table in one transaction; failure rolls back and the next scheduled pass retries.
 
-## Ranking handoff (still pending)
+## Ranking and feed events
 
-The ranking write service/endpoints and Surpreet's screens are not part of this update. Once
-ranking writes exist, call RankEventDAO.insert(conn, RankEvent.added/moved/removed(...)) using
-the SAME connection and transaction as the ranking update. Commit once and invalidate charts
-after commit. An abandoned comparison must not write a ranking or an event.
-
-Until those writes exist, the feed may correctly be empty. Existing rankings do not automatically
-become historical events; no event history is fabricated by the migration.
+RankingService and RankedEntryDAO now persist add/re-rank/move/remove and their recalculated scores.
+The same connection and transaction writes the RankEvent and increments the ranking version. Caches
+are invalidated after commit. Unfinished/cancelled comparisons write nothing. The browser uses these
+endpoints; it does not create events itself. Existing rows do not become invented historical events.
+Taste matches still refresh on their normal schedule, so For You is not recalculated on every click.
 
 ## Verification on your machine
 

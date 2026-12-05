@@ -1,36 +1,33 @@
-# Verification of Keith integration
+# Verification of ranking and navigation integration
 
-## Completed here
+## Passed here
 
-- Compiled 49 production business-logic classes with Java source/target 17.
-- Executed 38 database configuration, feed paging, taste job transaction/retry, search and metadata
-  behavior cases through a native Java harness. The harness executes temporary copies of the
-  JUnit test method bodies using small native assertion helpers; it is not the JUnit engine.
-- Type-checked 19 temporary test/helper/harness source files, including affected database fixtures
-  and all affected service test constructors. MySQL test bodies were not executed.
-- Verified four environment/configuration scenarios using an isolated child process and recording
-  JDBC driver, without contacting a database or changing the working Tomcat environment.
-- Checked all four lifecycle scenarios: normal startup/shutdown and failure in any of the three
-  job start methods. This uses the actual JobsBootstrap and temporary job/API doubles; it does
-  not exercise Tomcat annotation discovery or actual timer intervals.
-- Checked all 75 add/move/remove position-shape combinations using the exact CHECK expression
-  with SQLite's three-valued SQL CHECK semantics. Eight valid shapes passed; invalid shapes were
-  rejected. This verifies expression logic, not MySQL DDL acceptance.
-- Checked 18 exact-test-database URL cases across all three database test helpers.
-- Confirmed the fresh schemas differ only by database name and the migration matches their feed DDL.
-- Confirmed no Java reference to the deleted connection adapter remains and the only real
-  DriverManager.getConnection call is inside Database.
-- Checked feed.js syntax with Node (verification only; no frontend build tooling was added).
+- Compiled 52 business-logic sources with Java source/target 17 and cached dependency jars.
+- Type-checked all 69 production Java sources using temporary Jakarta Servlet API doubles. These
+  doubles are not shipped and this does not verify Tomcat deployment or Servlet API implementation.
+- Executed 51 test method bodies through a native Java harness (temporary copies of JUnit test
+  bodies with native assertion helpers, not the JUnit engine). This includes the prior 38 checks,
+  seven ranking-list cases and six ranking-service cases. The insertion case covers all 861
+  insertion boundaries for lists of sizes 0..40, using the actual Java comparison algorithm.
+- Passed 26 controller/auth/session assertions using the actual RankingServlet with temporary
+  request/session/response API doubles and fake DAOs: CSRF, session identity, integer validation,
+  completion, repeated/stale submissions, cancellation ownership and list responses.
+- Passed 34 Node DOM/API assertions using the real frontend scripts and api.js with a fake DOM and
+  HTTP backend: search, rank, tie, cancel, move/remove, CSRF, stale versions, saved-write/read-failure
+  handling, stale search responses, menu links, logout and playlist reads. This is not a real browser.
+- Checked JavaScript syntax, local asset/menu links, canonical Java class filenames and absence of
+  numbered Java duplicates, conflict markers or the removed connection adapter.
+- Checked both complete schemas and the one-time migration against each other.
+- Verified the patch applies to melo-main-5.zip and reproduces the delivered project.
 
-## Still required on your machine
+## Still required locally
 
-Maven, MySQL and Tomcat are unavailable in this execution environment, and dependency downloads
-were blocked. Full mvn test / mvn package, the live MySQL migration/FK/index checks, servlet loading,
-and browser/Selenium validation were not run. The local business-logic compile used cached Gson
-2.9.1 and jBCrypt 0.4 jars; recording-driver checks used cached Connector/J 8.3.0. These temporary
-verification dependencies are NOT shipped. The unchanged Maven POM still requires Gson 2.11.0,
-Connector/J 8.4.0, Jakarta Servlet 6, Java 17, JUnit 5 and Selenium.
+Maven, MySQL and Tomcat are not installed here; dependency downloads were blocked. Full mvn test /
+mvn package, MySQL DDL/index/FK execution, live JDBC integration, Tomcat servlet discovery and actual
+browser/Selenium checks were not run. The new RankingDatabaseTest is included for live MySQL checks
+when MELO_DB_URL names exactly melo_test; otherwise it skips.
 
-Run the migration on the existing database, run Maven with a separate melo_test configuration,
-then restart your existing Tomcat launch and check both feed endpoints and the job log.
-Surpreet's UI and ranking writes are deferred as requested; no ranking event history is fabricated.
+The temporary compile used cached Gson 2.9.1 and jBCrypt 0.4; the native recording-driver checks used
+Connector/J 8.3.0. Those jars and all API doubles are excluded from the delivery. The unchanged POM
+requires Gson 2.11.0, Connector/J 8.4.0, Jakarta Servlet 6, JUnit 5 and Selenium. Your Tomcat environment
+settings are unchanged. Apply migration 002 to the existing database before testing this version.
