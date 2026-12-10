@@ -110,6 +110,15 @@
                     Search songs, albums, or artists
                 </label>
 
+                <div class="search-by" role="group" aria-label="Search by">
+                    <span class="search-by__label">Search by</span>
+                    <div class="search-by__toggle">
+                        <button type="button" class="search-by__btn" data-search-by="song" aria-pressed="true">Song</button>
+                        <button type="button" class="search-by__btn" data-search-by="album" aria-pressed="false">Album</button>
+                        <button type="button" class="search-by__btn" data-search-by="artist" aria-pressed="false">Artist</button>
+                    </div>
+                </div>
+
                 <div class="search-bar">
                     <input type="search"
                            id="searchInput"

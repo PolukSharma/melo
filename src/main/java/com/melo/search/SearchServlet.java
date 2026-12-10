@@ -13,6 +13,8 @@ import java.sql.SQLException;
  *
  *   GET api/search?q=ok+computer            -> songs, then albums
  *   GET api/search?q=ok+computer&type=album -> one type only
+ *   GET api/search?q=radiohead&by=artist    -> by=song|album|artist: songs by title, albums by title,
+ *                                              or songs and albums by artist name
  *
  * data: {"items": ItemJson[], "fromCache": boolean, "message": string or null}
  */
@@ -31,7 +33,8 @@ public class SearchServlet extends HttpServlet {
             return;
         }
         try {
-            SearchHttp.writeOk(resp, service.search(userId, req.getParameter("q"), req.getParameter("type")));
+            SearchHttp.writeOk(resp, service.search(userId, req.getParameter("q"), req.getParameter("type"),
+                    req.getParameter("by")));
         } catch (IllegalArgumentException e) {
             SearchHttp.writeError(resp, 400, "BAD_REQUEST", e.getMessage());
         } catch (SQLException | IllegalStateException e) {

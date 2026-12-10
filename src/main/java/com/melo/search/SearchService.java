@@ -6,6 +6,7 @@ import com.melo.model.ItemType;
 import com.melo.music.MusicBrainzClient;
 import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
+import com.melo.music.SearchField;
 import com.melo.ranking.RankedEntryDAO;
 import com.melo.db.Database;
 
@@ -75,16 +76,40 @@ public class SearchService {
      * @throws IllegalArgumentException with a user-safe message for invalid input
      */
     public SearchResult search(long userId, String rawQuery, String rawType) throws SQLException {
+        return search(userId, rawQuery, rawType, null);
+    }
+
+    /**
+     * Search with an explicit "search by" choice: "song" (song titles), "album" (album titles) or
+     * "artist" (songs and albums by that artist). A missing or blank {@code rawBy} keeps the original
+     * behavior driven by {@code rawType}.
+     *
+     * @throws IllegalArgumentException with a user-safe message for invalid input
+     */
+    public SearchResult search(long userId, String rawQuery, String rawType, String rawBy)
+            throws SQLException {
         String query = normalizeQuery(rawQuery);
-        List<ItemType> types = parseTypes(rawType);
+        List<ItemType> types;
+        SearchField field;
+        if (rawBy == null || rawBy.isBlank()) {
+            types = parseTypes(rawType);
+            field = SearchField.ANY;
+        } else {
+            switch (rawBy.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "song" -> { types = List.of(ItemType.SONG); field = SearchField.TITLE; }
+                case "album" -> { types = List.of(ItemType.ALBUM); field = SearchField.TITLE; }
+                case "artist" -> { types = List.of(ItemType.SONG, ItemType.ALBUM); field = SearchField.ARTIST; }
+                default -> throw new IllegalArgumentException("by must be song, album or artist");
+            }
+        }
 
         // Call the source before opening a connection, so a slow source never holds one.
         Map<ItemType, List<? extends Item>> live = new EnumMap<>(ItemType.class);
         for (ItemType type : types) {
             try {
                 live.put(type, type == ItemType.SONG
-                        ? source.searchSongs(query, RESULTS_PER_TYPE)
-                        : source.searchAlbums(query, RESULTS_PER_TYPE));
+                        ? source.searchSongs(query, RESULTS_PER_TYPE, field)
+                        : source.searchAlbums(query, RESULTS_PER_TYPE, field));
             } catch (MusicSourceException e) {
                 LOG.log(Level.WARNING, "Music source failed (" + e.getReason() + "); using saved items", e);
             }
@@ -97,7 +122,7 @@ public class SearchService {
             for (ItemType type : types) {
                 List<? extends Item> results = live.get(type);
                 if (results == null) {
-                    found.addAll(itemDao.searchLocal(conn, type, query, RESULTS_PER_TYPE));
+                    found.addAll(itemDao.searchLocal(conn, type, query, RESULTS_PER_TYPE, field));
                 } else {
                     for (Item item : results) {
                         item.setItemId(itemDao.upsert(conn, item));

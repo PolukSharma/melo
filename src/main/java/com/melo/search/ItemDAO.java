@@ -3,6 +3,7 @@ package com.melo.search;
 import com.melo.model.Album;
 import com.melo.model.Item;
 import com.melo.model.ItemType;
+import com.melo.music.SearchField;
 import com.melo.model.Song;
 
 import java.sql.Connection;
@@ -87,6 +88,12 @@ public class ItemDAO {
      */
     public List<Item> searchLocal(Connection conn, ItemType type, String query, int limit)
             throws SQLException {
+        return searchLocal(conn, type, query, limit, SearchField.ANY);
+    }
+
+    /** As above, but TITLE matches only the title column and ARTIST only artist_name. */
+    public List<Item> searchLocal(Connection conn, ItemType type, String query, int limit,
+            SearchField field) throws SQLException {
         List<String> terms = new ArrayList<>();
         for (String word : query.trim().split("\\s+")) {
             if (!word.isEmpty() && terms.size() < MAX_LOCAL_TERMS) {
@@ -100,8 +107,14 @@ public class ItemDAO {
         StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS)
                 .append(" FROM items WHERE item_type = ?");
         for (int i = 0; i < terms.size(); i++) {
-            sql.append(" AND (title LIKE ? ESCAPE '!' OR artist_name LIKE ? ESCAPE '!'")
-                    .append(" OR album_title LIKE ? ESCAPE '!')");
+            if (field == SearchField.TITLE) {
+                sql.append(" AND title LIKE ? ESCAPE '!'");
+            } else if (field == SearchField.ARTIST) {
+                sql.append(" AND artist_name LIKE ? ESCAPE '!'");
+            } else {
+                sql.append(" AND (title LIKE ? ESCAPE '!' OR artist_name LIKE ? ESCAPE '!'")
+                        .append(" OR album_title LIKE ? ESCAPE '!')");
+            }
         }
         sql.append(" ORDER BY last_refreshed_at DESC, item_id DESC LIMIT ?");
         try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
@@ -110,8 +123,10 @@ public class ItemDAO {
             for (String term : terms) {
                 String pattern = "%" + escapeLike(term) + "%";
                 ps.setString(p++, pattern);
-                ps.setString(p++, pattern);
-                ps.setString(p++, pattern);
+                if (field == SearchField.ANY) {
+                    ps.setString(p++, pattern);
+                    ps.setString(p++, pattern);
+                }
             }
             ps.setInt(p, limit);
             try (ResultSet rs = ps.executeQuery()) {

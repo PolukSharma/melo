@@ -58,6 +58,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .navbar a:focus-visible, .navbar button:focus-visible { outline-color: var(--lime); }
 .logout-button { min-height: 40px; margin-left: auto; padding: 8px 13px; border: 1px solid #75867b; border-radius: 6px; color: #ffffff; background: transparent; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .logout-button:hover { background: #2c3f32; }
+a.logout-button { display: inline-flex; align-items: center; text-decoration: none; }
+.guest-banner { margin: 0; padding: 10px 24px; background: var(--surface-hover); border-bottom: 1px solid var(--border); color: var(--text); font-size: 14px; text-align: center; }
+.guest-banner a { font-weight: 700; }
 
 /* A quieter workspace: clear headings and light surfaces, with room for the lists. */
 .container { max-width: 1200px; margin: 0 auto; padding: 48px 24px; }

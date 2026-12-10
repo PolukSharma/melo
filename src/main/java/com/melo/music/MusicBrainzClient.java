@@ -113,12 +113,17 @@ public class MusicBrainzClient implements MusicSource {
 
     @Override
     public List<Song> searchSongs(String query, int limit) throws MusicSourceException {
+        return searchSongs(query, limit, SearchField.ANY);
+    }
+
+    @Override
+    public List<Song> searchSongs(String query, int limit, SearchField field) throws MusicSourceException {
         List<String> terms = queryTerms(query);
         if (terms.isEmpty() || limit <= 0) {
             return new ArrayList<>();
         }
         Map<String, String> params = new LinkedHashMap<>();
-        params.put("query", buildRecordingQuery(terms));
+        params.put("query", buildRecordingQuery(terms, field));
         params.put("limit", String.valueOf(Math.min(MAX_FETCH, Math.max(limit * 2, MIN_RECORDING_FETCH))));
         JsonObject body = get("recording", params);
         if (body == null) {
@@ -129,12 +134,17 @@ public class MusicBrainzClient implements MusicSource {
 
     @Override
     public List<Album> searchAlbums(String query, int limit) throws MusicSourceException {
+        return searchAlbums(query, limit, SearchField.ANY);
+    }
+
+    @Override
+    public List<Album> searchAlbums(String query, int limit, SearchField field) throws MusicSourceException {
         List<String> terms = queryTerms(query);
         if (terms.isEmpty() || limit <= 0) {
             return new ArrayList<>();
         }
         Map<String, String> params = new LinkedHashMap<>();
-        params.put("query", buildReleaseGroupQuery(terms));
+        params.put("query", buildReleaseGroupQuery(terms, field));
         params.put("limit", String.valueOf(Math.min(MAX_FETCH, limit)));
         JsonObject body = get("release-group", params);
         if (body == null) {
@@ -278,13 +288,30 @@ public class MusicBrainzClient implements MusicSource {
 
     /** Matches songs by title, artist, or album name; only songs with an official release. */
     static String buildRecordingQuery(List<String> terms) {
-        return buildFieldQuery(terms, new String[] {"recording", "artist", "release"}, new int[] {4, 2, 2})
-                + " AND status:official";
+        return buildRecordingQuery(terms, SearchField.ANY);
+    }
+
+    /** As above, but TITLE matches only the song title and ARTIST only the artist name. */
+    static String buildRecordingQuery(List<String> terms, SearchField field) {
+        String[] fields = field == SearchField.TITLE ? new String[] {"recording"}
+                : field == SearchField.ARTIST ? new String[] {"artist"}
+                : new String[] {"recording", "artist", "release"};
+        int[] boosts = field == SearchField.ANY ? new int[] {4, 2, 2} : new int[] {4};
+        return buildFieldQuery(terms, fields, boosts) + " AND status:official";
     }
 
     /** Matches albums and EPs by title or artist. */
     static String buildReleaseGroupQuery(List<String> terms) {
-        return buildFieldQuery(terms, new String[] {"releasegroup", "artist"}, new int[] {4, 2})
+        return buildReleaseGroupQuery(terms, SearchField.ANY);
+    }
+
+    /** As above, but TITLE matches only the album title and ARTIST only the artist name. */
+    static String buildReleaseGroupQuery(List<String> terms, SearchField field) {
+        String[] fields = field == SearchField.TITLE ? new String[] {"releasegroup"}
+                : field == SearchField.ARTIST ? new String[] {"artist"}
+                : new String[] {"releasegroup", "artist"};
+        int[] boosts = field == SearchField.ANY ? new int[] {4, 2} : new int[] {4};
+        return buildFieldQuery(terms, fields, boosts)
                 + " AND (primarytype:album OR primarytype:ep)";
     }
 

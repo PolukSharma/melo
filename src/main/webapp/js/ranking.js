@@ -8,6 +8,8 @@ let mutationBusy = false;
 let currentType = "song";
 let draggedIndex = -1;
 let searchSequence = 0;
+let searchBy = "song";
+const SEARCH_PLACEHOLDERS = {song: "Search song titles...", album: "Search album titles...", artist: "Search by artist name..."};
 
 async function rankingRequest(path, options) {
     return (await rankingApi).request(path, options);
@@ -16,6 +18,9 @@ async function rankingRequest(path, options) {
 document.addEventListener("DOMContentLoaded", async function () {
     document.getElementById("searchForm").addEventListener("submit", function (event) {
         event.preventDefault(); searchMusic();
+    });
+    document.querySelectorAll("[data-search-by]").forEach(function (button) {
+        button.addEventListener("click", () => setSearchBy(button.dataset.searchBy));
     });
     document.getElementById("songsButton").addEventListener("click", () => changeFilter("song"));
     document.getElementById("albumsButton").addEventListener("click", () => changeFilter("album"));
@@ -66,11 +71,23 @@ async function searchMusic() {
     if (!query) { message.textContent = "Enter a song, album, or artist."; return; }
     message.textContent = "Searching…";
     try {
-        const data = await rankingRequest("api/search?q=" + encodeURIComponent(query) + "&type=" + currentType);
+        const data = await rankingRequest("api/search?q=" + encodeURIComponent(query) + "&by=" + searchBy);
         if (sequence !== searchSequence) return;
         displaySearchResults(data.items);
         if (data.message) message.textContent = data.message;
     } catch (error) { if (sequence === searchSequence) message.textContent = error.message; }
+}
+
+function setSearchBy(by) {
+    if (!SEARCH_PLACEHOLDERS[by] || by === searchBy) return;
+    searchBy = by;
+    document.querySelectorAll("[data-search-by]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.dataset.searchBy === by));
+    });
+    const input = document.getElementById("searchInput");
+    input.placeholder = SEARCH_PLACEHOLDERS[by];
+    refreshSearch();
+    input.focus();
 }
 
 function refreshSearch() {
@@ -260,7 +277,6 @@ function changeFilter(type) {
     albumsButton.setAttribute("aria-pressed", type === "album");
 
     displayRankedList();
-    refreshSearch();
 }
 
 function displayRankedList() {

@@ -24,7 +24,8 @@ import java.util.Optional;
  *   GET api/charts/distribution?itemId=N&scope=all|friends -> {itemId,scope,bands[11],total}
  *   GET api/charts/community?type=song|album&scope=all|friends -> ExploreItem[]
  *
- * Returns 401 when no user is logged in. Same envelope and headers as SocialHttp.
+ * Returns 401 when no user is logged in, except that guests may read the public Community Chart
+ * (scope=all). Same envelope and headers as SocialHttp.
  * TODO(Member 1): swap the inline session check for the shared authentication filter.
  * The JSON envelope matches the other feature APIs.
  */
@@ -43,9 +44,15 @@ public class ExploreServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         Long userId = currentUserId(req);
-        if (userId == null) {
+        // Guests may read only the public Community Chart (scope=all); AuthFilter enforces the same rule.
+        boolean guestChart = userId == null && "/api/charts/community".equals(req.getServletPath())
+                && isPublicScope(req.getParameter("scope"));
+        if (userId == null && !guestChart) {
             error(resp, 401, "UNAUTHORIZED", "Please log in.");
             return;
+        }
+        if (userId == null) {
+            userId = 0L; // no viewer; the public chart does not depend on one
         }
         try {
             switch (req.getServletPath()) {
@@ -113,6 +120,10 @@ public class ExploreServlet extends HttpServlet {
     }
 
     // ---- helpers -------------------------------------------------------
+
+    private static boolean isPublicScope(String raw) {
+        return raw == null || raw.isBlank() || raw.trim().equalsIgnoreCase("all");
+    }
 
     private static Long currentUserId(HttpServletRequest req) {
         HttpSession session = req.getSession(false);

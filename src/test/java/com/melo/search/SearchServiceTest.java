@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.melo.model.Song;
 import com.melo.music.MusicSourceException;
+import com.melo.music.SearchField;
 import com.melo.music.MusicSourceException.Reason;
 import com.melo.search.SearchFakes.FakeItemDAO;
 import com.melo.search.SearchFakes.FakeRankedEntryDAO;
@@ -189,5 +190,63 @@ class SearchServiceTest {
     void unknownItemIsEmptyAndNonPositiveIdIsRejected() throws Exception {
         assertTrue(service.getItem(USER, 99).isEmpty());
         assertThrows(IllegalArgumentException.class, () -> service.getItem(USER, 0));
+    }
+
+    @Test
+    @DisplayName("Search by song matches song titles only")
+    void searchBySongUsesTitlesAndSongsOnly() throws Exception {
+        source.songs = List.of(song("s1", "Creep"));
+        source.albums = List.of(album("a1", "Pablo Honey", null));
+
+        SearchResult result = service.search(USER, "creep", null, "song");
+
+        assertEquals(List.of("song"), result.items().stream().map(ItemJson::itemType).toList());
+        assertEquals(SearchField.TITLE, source.lastSongField);
+        assertNull(source.lastAlbumField);
+    }
+
+    @Test
+    @DisplayName("Search by album matches album titles only")
+    void searchByAlbumUsesTitlesAndAlbumsOnly() throws Exception {
+        source.songs = List.of(song("s1", "Creep"));
+        source.albums = List.of(album("a1", "Pablo Honey", null));
+
+        SearchResult result = service.search(USER, "pablo", null, "album");
+
+        assertEquals(List.of("album"), result.items().stream().map(ItemJson::itemType).toList());
+        assertEquals(SearchField.TITLE, source.lastAlbumField);
+        assertNull(source.lastSongField);
+    }
+
+    @Test
+    @DisplayName("Search by artist returns songs and albums matched on artist name")
+    void searchByArtistReturnsBothTypesMatchedOnArtist() throws Exception {
+        source.songs = List.of(song("s1", "Creep"));
+        source.albums = List.of(album("a1", "Pablo Honey", null));
+
+        SearchResult result = service.search(USER, "radiohead", null, "ARTIST");
+
+        assertEquals(List.of("song", "album"), result.items().stream().map(ItemJson::itemType).toList());
+        assertEquals(SearchField.ARTIST, source.lastSongField);
+        assertEquals(SearchField.ARTIST, source.lastAlbumField);
+    }
+
+    @Test
+    @DisplayName("Saved results use the same search-by field when the music source is down")
+    void savedResultsHonorSearchBy() throws Exception {
+        source.songFailure = new MusicSourceException(Reason.UNAVAILABLE, "down");
+
+        service.search(USER, "radiohead", null, "artist");
+
+        assertEquals(SearchField.ARTIST, dao.lastLocalField);
+    }
+
+    @Test
+    void anUnknownSearchByIsRejectedAndBlankKeepsTheOldBehavior() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> service.search(USER, "x", null, "label"));
+        source.songs = List.of(song("s1", "Creep"));
+        source.albums = List.of(album("a1", "Pablo Honey", null));
+        assertEquals(2, service.search(USER, "creep", null, " ").items().size());
+        assertEquals(SearchField.ANY, source.lastSongField);
     }
 }

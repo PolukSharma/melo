@@ -6,6 +6,7 @@ import com.melo.model.ItemType;
 import com.melo.model.Song;
 import com.melo.music.MusicSource;
 import com.melo.music.MusicSourceException;
+import com.melo.music.SearchField;
 import com.melo.ranking.RankedEntryDAO;
 
 import java.sql.Connection;
@@ -52,6 +53,21 @@ final class SearchFakes {
         MusicSourceException lookupFailure;
         int calls;
 
+        SearchField lastSongField;
+        SearchField lastAlbumField;
+
+        @Override
+        public List<Song> searchSongs(String query, int limit, SearchField field) throws MusicSourceException {
+            lastSongField = field;
+            return searchSongs(query, limit);
+        }
+
+        @Override
+        public List<Album> searchAlbums(String query, int limit, SearchField field) throws MusicSourceException {
+            lastAlbumField = field;
+            return searchAlbums(query, limit);
+        }
+
         @Override
         public List<Song> searchSongs(String query, int limit) throws MusicSourceException {
             calls++;
@@ -88,6 +104,7 @@ final class SearchFakes {
         final List<Item> upserted = new ArrayList<>();
         final List<Long> markedRefreshed = new ArrayList<>();
         String lastLocalQuery;
+        SearchField lastLocalField;
         boolean failFindStale;
         private long nextId = 1;
 
@@ -114,8 +131,10 @@ final class SearchFakes {
         }
 
         @Override
-        public List<Item> searchLocal(Connection conn, ItemType type, String query, int limit) {
+        public List<Item> searchLocal(Connection conn, ItemType type, String query, int limit,
+                SearchField field) {
             lastLocalQuery = query;
+            lastLocalField = field;
             return rows.values().stream().filter(i -> i.getItemType() == type).toList();
         }
 

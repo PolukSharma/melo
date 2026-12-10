@@ -1,6 +1,7 @@
 package com.melo.music;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -434,5 +435,26 @@ class MusicBrainzClientTest {
             assertEquals("/ws/2/release", requestPath.get());
             assertTrue(rawQuery.get().contains("release-group=" + GROUP_1), rawQuery.get());
         }
+    }
+
+    @Test
+    void searchByFieldMatchesOnlyTheChosenField() {
+        String songTitle = MusicBrainzClient.buildRecordingQuery(List.of("creep"), SearchField.TITLE);
+        assertTrue(songTitle.contains("recording:"));
+        assertFalse(songTitle.contains("artist:"));
+        assertFalse(songTitle.contains("release:"));
+
+        String songArtist = MusicBrainzClient.buildRecordingQuery(List.of("radiohead"), SearchField.ARTIST);
+        assertTrue(songArtist.contains("artist:"));
+        assertFalse(songArtist.contains("recording:"));
+        assertTrue(songArtist.endsWith(" AND status:official"));
+
+        String albumTitle = MusicBrainzClient.buildReleaseGroupQuery(List.of("ok"), SearchField.TITLE);
+        assertTrue(albumTitle.contains("releasegroup:"));
+        assertFalse(albumTitle.contains("artist:"));
+
+        String albumArtist = MusicBrainzClient.buildReleaseGroupQuery(List.of("radiohead"), SearchField.ARTIST);
+        assertTrue(albumArtist.contains("artist:"));
+        assertFalse(albumArtist.contains("releasegroup:"));
     }
 }

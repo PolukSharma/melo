@@ -29,6 +29,16 @@ public interface MusicSource {
      */
     List<Album> searchAlbums(String query, int limit) throws MusicSourceException;
 
+    /** Like {@link #searchSongs(String, int)} but matches only the chosen field. */
+    default List<Song> searchSongs(String query, int limit, SearchField field) throws MusicSourceException {
+        return searchSongs(query, limit);
+    }
+
+    /** Like {@link #searchAlbums(String, int)} but matches only the chosen field. */
+    default List<Album> searchAlbums(String query, int limit, SearchField field) throws MusicSourceException {
+        return searchAlbums(query, limit);
+    }
+
     /**
      * Fetches current metadata for one item by its external ID. For albums this includes
      * the track count.

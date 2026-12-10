@@ -5,6 +5,7 @@
     var C = window.MeloCharts;
     var el = C._el;
     var state = { type: 'song', scope: 'all' };
+    var isGuest = false;
     var list = document.getElementById('chart-results');
     var typeBtns = document.querySelectorAll('[data-chart-type]');
     var scopeBtns = document.querySelectorAll('[data-chart-scope]');
@@ -14,8 +15,11 @@
         li.appendChild(el('span', 'chart-row__rank', String(rank)));
 
         var info = el('div', 'chart-row__info');
-        var link = el('a', 'chart-row__title', item.title);
-        link.href = 'item.html?itemId=' + encodeURIComponent(item.itemId);
+        // Item pages need an account, so guests see plain titles.
+        var link = el(isGuest ? 'span' : 'a', 'chart-row__title', item.title);
+        if (!isGuest) {
+            link.href = 'item.html?itemId=' + encodeURIComponent(item.itemId);
+        }
         info.appendChild(link);
         info.appendChild(el('p', 'chart-row__meta', item.artist));
         li.appendChild(info);
@@ -63,5 +67,21 @@
 
     wire(typeBtns, 'data-chart-type', 'type');
     wire(scopeBtns, 'data-chart-scope', 'scope');
-    load();
+
+    // Guests only see public ratings: hide the Friends toggle. Wait for navigation.js to tell us
+    // whether the visitor is signed in.
+    function start(guest) {
+        isGuest = guest;
+        if (guest && scopeBtns.length) {
+            scopeBtns[0].parentElement.style.display = 'none';
+        }
+        load();
+    }
+    if (document.documentElement.dataset.guest === 'true') {
+        start(true);
+    } else {
+        document.addEventListener('melo:nav-ready', function (e) {
+            start(Boolean(e.detail && e.detail.guest));
+        }, { once: true });
+    }
 })();

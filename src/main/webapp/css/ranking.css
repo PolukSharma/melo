@@ -314,3 +314,12 @@
 }
 .catalog-credit { margin: 20px 0 0; font-size: 12px; line-height: 1.6; }
 .catalog-credit a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* "Search by" toggle above the search box (Song / Album / Artist) */
+.search-by { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.search-by__label { color: var(--muted); font-size: 14px; font-weight: 600; }
+.search-by__toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.search-by__btn { padding: 8px 16px; border: 0; background: var(--background); color: var(--text); cursor: pointer; }
+.search-by__btn:hover { background: var(--surface-hover); }
+.search-by__btn[aria-pressed="true"] { background: var(--primary); color: var(--on-primary, #ffffff); font-weight: 600; }
+.search-by__btn:focus-visible { outline-offset: -3px; }
