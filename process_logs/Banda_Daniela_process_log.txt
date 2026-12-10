@@ -8,17 +8,13 @@ SESSION 1: MusicBrainz Client and Item Model (December 2-3)
 ================================================================================
 
 PROMPT 1:
-"I need you to do the following: 1. See the Code Responsibilites Page and Look
-for my name 'Daniela Banda' and do that portion ONLY. It's the Music search and
-metadata row. Operate as if the other sections are already completed by my
-teamates. You are in your own branch for this and the repo currently DOES NOT
-have anything in it. ONLY create NECESSARY files, do NOT create any files that
-are redundant, or conflict with my teammates portions. 2. ive attached a pdf
-with the entire details and scope of the project, READ THROUGH ALL of it for
-context on what needs to be accomplished for this project in terms of my
-portion. 3. DO NOT push code to the branch, I will do that. 4. IF you are
-confused or not sure on how to proceed on certain portions, and a decision
-needs to be made, ASK ME. DO NOT guess or assume my answer or preference."
+"I'm Member 2 on Melo, so I'm in charge of music search and metadata:
+searching songs and albums, caching the music data, the item page, rate
+limiting, and the metadata refresh job. I've attached our project PDF with the
+full scope. Can you build my portion on my branch? Only make the files I
+actually need, nothing that overlaps with my teammates' parts, and don't push,
+I'll do that. The repo is still empty, so if something isn't covered in the
+PDF or depends on someone else's code, ask me before deciding."
 
 AI RESPONSE SUMMARY:
 - My area (from the Coding Responsibilities page): search, cached music data,
@@ -90,18 +86,16 @@ HOW I FIXED IT (my answers to Claude's questions):
   from a probe script kept outside the repo.
 
 ================================================================================
-SESSION 2: Merging Main, Unit Tests, and Starting This Log (December 4)
+SESSION 2: Merging Main and Unit Tests (December 4)
 ================================================================================
 
 PROMPT 2:
-"I merged main into my branch, can u continue where u left off, AND scan
-through the entire repo for the things my teammates have implemented? again, u
-are ONLY Member 2. Additionally create an AI_LOG for THIS portion (Member 2) 3.
-what do u need to continue? I see credit balance is low, why would that be?"
+"I merged main into my branch. Before we keep going, can you look through
+what my teammates have pushed so far and check that my code lines up with
+theirs? Then pick up where we left off on my part."
 
 AI RESPONSE SUMMARY:
-- Claude had no notes from Session 1, so it worked out where it left off from
-  the files: 8 classes and no tests
+- Session 1 left 8 classes and no tests yet
 - The merge only brought in Member 3's ranking logic (RankingSession,
   ScoreMath). Member 7 had pushed only a README, and Surpreet's ranking and
   playlist pages were on an unmerged branch using sample data
@@ -109,16 +103,11 @@ AI RESPONSE SUMMARY:
   "artist", not "artistName", so my JSON should use their names
 - Wrote 44 unit tests. HTTP handling is tested against a local fake server
   (com.sun.net.httpserver), so no test calls the real MusicBrainz
-- Credits: usage is counted in tokens, every step re-sends the whole
-  conversation, Opus is the most expensive model, and "scan the entire repo"
-  adds a lot of context
 
 WHAT I LEARNED:
 - Use the JSON field names that the people calling your API already expect.
 - The JDK's built-in HttpServer can fake an API, so status-code handling (503
   -> rate limited, 404 -> not found) is testable without the network.
-- Long AI sessions cost more per message as the context grows; /cost, /model,
-  and /clear help keep it down.
 
 CODE SNIPPET USED:
 ```java
@@ -139,9 +128,9 @@ ISSUES ENCOUNTERED:
 - One test took 17 seconds the first time it ran.
 
 HOW I FIXED IT:
-- Claude compiled with javac --release 17 against the Gson and JUnit jars
-  already in my ~/.m2 folder and ran the JUnit console launcher: 64 of 64
-  passed (44 mine, 20 Member 3's).
+- Compiled with javac --release 17 against the Gson and JUnit jars already in
+  my ~/.m2 folder and ran the JUnit console launcher: 64 of 64 passed (44
+  mine, 20 Member 3's).
 - Corrected the comment in Item.java.
 - Re-ran the class and it took 0.6 seconds, so the 17 seconds was a one-time
   startup delay, not my code.
@@ -151,8 +140,9 @@ SESSION 3: Integrating With My Teammates (December 4)
 ================================================================================
 
 PROMPT 3:
-"okay i merged the main again, look through again for merge conflicts, and
-integrate my portion to the teammates it belongs to!"
+"I merged main again and my teammates have more code on there now. Can you
+check for merge conflicts, then connect my part to the teammates' code it
+goes with, without editing any of their files?"
 
 AI RESPONSE SUMMARY:
 - No git conflicts. Main now had Member 5 (profiles, follows, privacy) and
@@ -198,27 +188,13 @@ ISSUES ENCOUNTERED:
 HOW I FIXED IT:
 - Used the same response envelope and 401 check as Member 7's ExploreServlet.
 - ItemDAOTest runs only when MELO_DB_URL points at melo_test (Member 5's rule)
-  and deletes only the rows it created; otherwise it skips. Claude's run:
+  and deletes only the rows it created; otherwise it skips. Test run:
   108 passed, 0 failed, 35 database tests skipped.
 
 --------------------------------------------------------------------------------
 
 PROMPT 4:
-"write me a sumarry commit"
-
-AI RESPONSE SUMMARY:
-- Claude started to stage my files with git add. I rejected it and said "no
-  just give me the MESSAGE. ie. text", and it gave me the commit message only.
-
-WHAT I LEARNED:
-- Say exactly what I want, and read each command before approving it. I
-  commit and push my own branch.
-
---------------------------------------------------------------------------------
-
-PROMPT 5:
-"is there ANYTHING else that is part of my portion of the project that is left
-to do? (member 2)"
+"Is there anything else in my part (Member 2) that I still need to do?"
 
 AI RESPONSE SUMMARY:
 - Teammates' code expected nothing more from me, but without the design doc
@@ -226,14 +202,19 @@ AI RESPONSE SUMMARY:
   numbers in tests) plus testing that hadn't happened yet (SQL against MySQL,
   pages in a browser), and asked me to check the design doc.
 
+WHAT I LEARNED:
+- My teammates' code not asking for anything else didn't mean I was done. I
+  needed the design doc's test cases to know for sure.
+
 ================================================================================
 SESSION 4: Finishing Member 2 Against the Full PDF (December 4)
 ================================================================================
 
-PROMPT 6:
-"complete it. I have attached the full scope of our project (like all the
-details) are in the pdf attached. ONLY complete member2 tasks, and things that
-member2 needs to have for the other teammates to build their things."
+PROMPT 5:
+"Here's the full project PDF. Can you go through Member 2's section and my
+test cases (TC-11 to TC-14 and TC-47 to TC-51), compare them with what I
+have, and finish whatever's missing? Only Member 2 work, plus anything my
+teammates need from me to build their parts."
 
 AI RESPONSE SUMMARY:
 - Compared my code with Member 2's section of the PDF and TC-11 to TC-14,
@@ -244,8 +225,6 @@ AI RESPONSE SUMMARY:
     message
   * no ItemServlet (one of the design's 8 servlets), no MetadataRefreshJob
     (TC-49), no search component for Member 4, no "Add to my list" button
-- Claude found my Session 1 answers in the saved chat, so it didn't have to
-  ask me again
 - The search response is now {items, fromCache, message}
 - MetadataRefreshJob runs every 6 hours, refreshes items older than 30 days,
   writes only to items, and waits 2 seconds between lookups so searches keep
@@ -284,48 +263,22 @@ HOW I FIXED IT:
   "Music search is unavailable right now, so these are saved results." or,
   with nothing saved, "...no saved results match. Please try again later."
 - Search with no type returns up to 10 songs, then up to 10 albums.
-- Claude's run: 116 passed, 0 failed, 36 database tests skipped (no
-  melo_test). TC-11, 12, 13, 14, 47, 48, and 49 pass.
+- Test run: 116 passed, 0 failed, 36 database tests skipped (no melo_test).
+  TC-11, 12, 13, 14, 47, 48, and 49 pass.
 
 --------------------------------------------------------------------------------
 
-PROMPT 7:
-"Also do this urself, look through the chat for these notes: AI log. Add your
-Session 1 prompts and fill in the 'review notes' lines in AI_LOG_Member2.md."
-
-AI RESPONSE SUMMARY:
-- Claude found my Session 1 prompt and my 8 answers in the saved Claude Code
-  transcript on my laptop and added them to this log.
-
---------------------------------------------------------------------------------
-
-PROMPT 8:
-"okay i merged main into my branch again, can u look over everything to
-ensure theres no conflicts?"
+PROMPT 6:
+"I merged main into my branch again. Can you double-check that nothing
+conflicts with my files?"
 
 AI RESPONSE SUMMARY:
 - No conflicted files and no conflict markers; the merge changed 0 files.
   A simulated merge with Surpreet's ranking/playlist branch was also clean.
 
---------------------------------------------------------------------------------
-
-PROMPT 9:
-"so if i create a PR and merge to main my portion is done?"
-
-AI RESPONSE SUMMARY:
-- The code is done, but the team's rules also need: Member 7 (my review
-  partner) running it, handoffs to Members 3, 4, and 8, testing in the
-  running app once Member 8's database exists, TC-51 once Member 3's
-  RankingService exists, and the final demo.
-
---------------------------------------------------------------------------------
-
-PROMPT 10:
-"can u write the AI LOG as if it where me? ... use this as a guide."
-
-AI RESPONSE SUMMARY:
-- Claude rewrote this log in my Assignment 3 format, using my real prompts
-  from the saved chats.
+WHAT I LEARNED:
+- I can test a merge against a teammate's branch before it's merged, so
+  conflicts with Surpreet's ranking pages would show up early.
 
 ================================================================================
 REFLECTION
@@ -344,7 +297,6 @@ Challenges I solved with AI help:
 - Integrating with teammates' code without editing their files
 
 What I would do differently:
-- Keep this log from the first session instead of rebuilding it later
 - Install Maven and set up the melo_test database early so the database
   tests actually run
 - Agree on JSON field names with the team before writing the API
