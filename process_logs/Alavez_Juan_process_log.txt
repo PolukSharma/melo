@@ -1,0 +1,194 @@
+AI-Assisted Development Process Log
+Melo | CSCI 201 Final Project
+
+Student: Juan Sebastian Alavez
+Role: Member 1, Accounts and Access
+AI tool: ChatGPT (Codex)
+Dates: December 2–9, 2026
+Repository: PolukSharma/melo (branch: juan-accounts-access)
+
+
+------------------------------------------------------------
+Prompt 1: Building without teammates' code
+------------------------------------------------------------
+Prompt: "What would be the best way to build my code without having code
+to go off of from my teammates?"
+
+Issue: I was responsible for registration, login, logout, and session
+protection, but my teammates' code wasn't in the repo yet. There was no
+shared session key, package structure, or response format to build on.
+
+AI response: Codex suggested building a standalone module on the
+project's stack (Java 17, Jakarta Servlets, Maven, MySQL, jBCrypt) that
+the team could merge later, and drafted the register/login pages,
+AuthServlet, AuthService, the users-table DAO, and a session filter.
+
+Fix: I chose the standalone approach and reviewed the generated
+registration and session logic:
+
+    // AuthService.register
+    if (userDao.findByUsername(username) != null) {
+        throw new AuthException("USERNAME_TAKEN");
+    }
+    if (!password.equals(confirmPassword)) {
+        throw new AuthException("PASSWORD_MISMATCH");
+    }
+    String hash = BCrypt.hashpw(password, BCrypt.gensalt());
+    long id = userDao.insert(username, hash);
+
+    // new session on login/register to prevent session fixation
+    HttpSession old = req.getSession(false);
+    if (old != null) old.invalidate();
+    HttpSession session = req.getSession(true);
+
+Explanation: Passwords are never stored in plain text. BCrypt adds a
+random salt, so two users with the same password get different hashes,
+and it is deliberately slow, which makes brute-forcing a leaked hash
+expensive. Discarding the old session at sign-in prevents session
+fixation, where an attacker plants a session ID before the user logs in
+and then reuses it afterward. Logout calls session.invalidate(), the
+filter blocks protected pages and API routes, and account write requests
+check a CSRF token.
+
+Tradeoff: Building standalone let me start immediately, but it meant my
+module made its own assumptions (session key, error codes, routes) that
+later had to be changed to match the team (Prompts 3–5).
+
+
+------------------------------------------------------------
+Prompt 2: Browser showing raw HTML
+------------------------------------------------------------
+Prompt: "What would be the reason for the browser not rendering?"
+
+Issue: When I ran the module on Tomcat, the embedded browser preview
+displayed the registration page as raw HTML source instead of a form.
+
+AI response: Codex identified that the responses had no explicit
+Content-Type, so the preview defaulted to treating them as plain text.
+
+Fix: Set the content type for each static file type:
+
+    String path = req.getRequestURI();
+    if (path.endsWith(".html")) {
+        resp.setContentType("text/html;charset=UTF-8");
+    } else if (path.endsWith(".css")) {
+        resp.setContentType("text/css;charset=UTF-8");
+    } else if (path.endsWith(".js")) {
+        resp.setContentType("application/javascript;charset=UTF-8");
+    }
+
+Explanation: A browser decides how to display a response from the
+Content-Type header, not the file extension in the URL. Without the
+header, the HTML was shown as text. After the fix, the form rendered and
+I rechecked registration.
+
+Verification: The standalone module passed 40 automated checks (16
+service, 24 HTTP) covering validation, duplicate usernames, hashing,
+login errors, sessions, logout, and protected routes. 4 optional Selenium
+tests were included but skipped. I also manually tested registration,
+invalid passwords, duplicate usernames, logout, and the browser Back
+button. These tests stayed in the standalone module and are not part of
+the shared repo's Maven suite.
+
+
+------------------------------------------------------------
+Prompt 3: Shared repo not recognizing my logins
+------------------------------------------------------------
+Prompt: "The shared repo is not seeing my log-ins created? What could be
+the reason if our standalone module passed the auth tests?"
+
+Issue: Logins worked inside my module, but my teammates' servlets acted
+as if no one was signed in.
+
+AI response: Codex pointed out that my module stored the signed-in user
+under its own session attribute name, while the rest of the team's
+servlets read "userId". My tests passed because they only checked my
+own key.
+
+Fix: Switched to the shared key, stored the ID as a Long, moved the code
+into the com.melo.auth package, adopted the team's JSON response format,
+and added a test for the exact key:
+
+    session.setAttribute("userId", user.getId());   // Long
+
+    // test
+    assertEquals(Long.valueOf(42L), session.getAttribute("userId"));
+
+Explanation: Session attributes are looked up by exact string, and the
+value comes back as an Object that the reader casts. If I stored an
+Integer and a teammate cast it to Long, it would throw a
+ClassCastException. The new test checks both the name and the type, so a
+future change can't silently break the contract between modules.
+
+
+------------------------------------------------------------
+Prompt 4: Conflicting profile routes
+------------------------------------------------------------
+Prompt: "Two routes are conflicting, what would be the best way to deal
+with that?"
+
+Issue: My module had its own profile update endpoint, and Poluk's new
+code also handled username and visibility edits. Two endpoints writing
+the same user data could overwrite each other or validate differently.
+
+AI response: Codex recommended giving each piece of data a single owner
+instead of trying to keep two endpoints in sync.
+
+Fix: I removed my duplicate endpoint. Poluk's routes now own profile
+edits; my module only handles registration, sign-in, sign-out, and the
+shared session.
+
+Explanation: Since profile editing was Poluk's assigned area, her routes
+were the right owner. Keeping one endpoint means one set of validation
+rules and one place to fix bugs.
+
+Verification: Before pushing, I pulled my teammates' latest changes. The
+combined build passed 124 tests and skipped 37 MySQL-dependent tests. A
+temporary Tomcat run with a temporary database confirmed login worked
+across my accounts code, Poluk's profile routes, and Daniela's item
+lookup, including logging back in after changing a username.
+
+
+------------------------------------------------------------
+Prompt 5: Mismatched unauthorized error code
+------------------------------------------------------------
+Prompt: "My module returned AUTH_REQUIRED while the other servlets used
+UNAUTHORIZED. Should I align my code or have their code aligned with
+mine?"
+
+Issue: The frontend checks the error code to decide when to redirect to
+login, so unauthenticated requests to my routes didn't get the same
+handling as the rest of the app.
+
+AI response: Codex recommended changing my code, since UNAUTHORIZED was
+already used across multiple servlets and the frontend, and changing
+one module is less risky than changing several.
+
+Fix: Updated the filter, the session helper, and the matching HTTP test
+assertions, then pushed commit 31fce1c:
+
+    resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);   // 401
+    resp.setContentType("application/json;charset=UTF-8");
+    resp.getWriter().write("{\"error\":\"UNAUTHORIZED\"}");
+
+Explanation: Shared error codes let the frontend handle any
+unauthenticated request the same way, no matter which teammate's servlet
+returned it. Returning HTTP 401 along with the code also follows the
+standard meaning of "not authenticated."
+
+
+------------------------------------------------------------
+Reflection
+------------------------------------------------------------
+I used AI to draft code and tests, diagnose the rendering bug, and review
+integration with my teammates' code. The decisions were mine: starting
+standalone, adopting the shared userId key, handing profile edits to
+Poluk's routes, aligning with the team's error code, and requiring
+integration checks before pushing.
+
+The biggest lesson was that a feature working on its own and a feature
+working inside the app are two different checks. My standalone tests
+passed while the integration was still broken, because the tests only
+checked my own assumptions. The session key, JSON format, routes, error
+codes, and test setup all had to match the team's code before my part
+actually worked.
