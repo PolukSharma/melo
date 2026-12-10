@@ -1,0 +1,424 @@
+# AI-Assisted Development Log
+# Melo - CSCI 201 Final Project, Member 3
+# Student Name: Li Ho (Helena Ho)
+# Date: 12/4/2026
+
+================================================================================
+SESSION 1: Planning the Ranking Backend
+================================================================================
+
+PROMPT 1:
+"I want to implement Member 3's ranking backend, including the comparison algorithm, scoring, and reliable list updates. What files should I work in, and which parts depend on systems that other members have not implemented yet?"
+
+AI RESPONSE SUMMARY:
+- Claude suggested starting with the scoring and comparison logic because those could be tested without a database
+- Proposed RankingTier, ScoreMath, and RankingSession first, followed by the model, DAO, service, and servlet
+- Explained that RankingService should own the transaction, including position changes, score updates, and the ranking event
+- Identified dependencies on the database schema, item lookup, event DAO, authentication, frontend responses, and Explore's timestamp rules
+- Pointed out that tie storage, the meaning of "unsure," and dragging an item across tiers still needed decisions
+
+WHAT I LEARNED:
+- Claude was able to point out parts that I could implement even when no other systems were ready yet, so I did not have to wait for the database to start working on my part
+- I had to consider not just where the new item goes, but also how that affects the other items' positions, their scores, and the event that gets saved
+- Although Claude suggested defaults for some things that were not specified, those were still suggestions that I needed to check with the other members
+
+HOW I FIXED IT:
+- Asked Claude to create the independent scoring and RankingSession classes with tests first
+- Left the database-dependent service and endpoints until the shared decisions were settled
+
+================================================================================
+SESSION 2: Scoring and Binary-Insertion Comparisons
+================================================================================
+
+PROMPT 2:
+"Create RankingTier and ScoreMath first. Use the score ranges for Liked, Okay, and Disliked, round to one decimal place, and make sure a single-item tier receives its maximum score."
+
+AI RESPONSE SUMMARY:
+- Created RankingTier.java with Liked at 7.0–10.0, Okay at 4.0–6.9, and Disliked at 0.0–3.9
+- Created ScoreMath.score(tier, rankInTier, tierSize) to interpolate scores within the selected tier
+- Uses distinct rank levels, meaning that tied items share an index and score
+- Added ScoreMathTest.java to check the scoring behavior
+
+WHAT I LEARNED:
+- The item's position within its selected tier determines the score, meaning that I cannot just use its position in the overall list
+- Claude handled the case of a tier having only one item by giving it the highest score for that tier (i.e. 10.0 for Liked), rather than trying to calculate a score between multiple positions
+- I had to distinguish between two items being tied and two items just having the same rounded score. With enough items, different positions can have the same score, so checking score equality would not be enough
+
+ISSUES ENCOUNTERED:
+- Treating each tied item as another rank level would affect the scores of the other items
+- Large tiers can have more positions than the available one-decimal scores
+
+HOW I FIXED IT:
+- Used distinct rank levels as the input to ScoreMath rather than counting tied entries separately
+- Kept the tie relationship separate from the displayed score
+- Carried this distinction into the later tie-group recalculation helper
+
+--------------------------------------------------------------------------------
+
+PROMPT 3:
+"Create RankingSession to find a new item's position through binary-insertion comparisons. Include answering, skipping, tying, and restricting comparisons to the selected tier, without depending on the database or Item class."
+
+AI RESPONSE SUMMARY:
+- Claude created RankingSession.java with the current low/high search boundaries, pending comparison, ordered list, new item, skipped item IDs, and rerank state
+- Implemented nextPair, answer, skip, and tie
+- Used long item IDs so that the class did not depend on Member 2's Item model
+- Added restrictRange(low, high) to limit comparisons to the chosen tier's span
+- Added getEstimatedTotalComparisons() for the frontend's progress text
+
+WHAT I LEARNED:
+- Binary insertion lets the program narrow down the new item's position after each answer, so the user does not have to compare it against every item in their list
+- Claude used long item IDs rather than Item objects, which allowed this class to work without waiting for Member 2's model to be implemented
+- The session can determine a position without saving anything yet. This meant that I could test the comparison behavior separately from the database work that was still unfinished
+
+ISSUES ENCOUNTERED:
+- Skipping every available comparison still needed a defined result
+- A reranked item should not be compared against itself
+- The tier span could not be read from stored tier data until the schema supported it
+
+HOW I FIXED IT:
+- Used the implementation where, if every candidate is skipped, the session finishes at low rather than continuing to ask comparisons
+- Used a comparison list that excludes the item being reranked
+- Kept restrictRange available for the service to call once it could determine the stored tier boundaries
+
+--------------------------------------------------------------------------------
+
+PROMPT 4:
+"Make sure that tying places the new item directly below the item it tied with, and test every insertion point for lists of 0–100 items. Check that the comparison count stays within the binary-search bound."
+
+AI RESPONSE SUMMARY:
+- Claude made a tie finish the search directly below the compared item
+- Added getTiedWithItemId() so the session could report which item was tied
+- Created RankingSessionTest.java, including the exhaustive insertion-position check
+- Reported compiling with -Xlint:all without warnings and passing 20 tests across the two test classes
+- Ran the tests using a minimal JUnit stub because Maven and JUnit were not available in its sandbox
+
+WHAT I LEARNED:
+- Just checking whether an item could be inserted in the middle would have missed other possible cases, such as inserting first, last, or into a list with no items
+- Claude was able to test every insertion point for lists of 0–100 items, which covered more cases than I could reasonably check one at a time
+- The test also checked the number of comparisons, not just the final position. For these list sizes, the expected maximum was ceil(log2(N + 1)), or at most 7 comparisons
+- Although Claude reported all 20 tests passing, it used a minimal JUnit stub because Maven and JUnit were unavailable. I still needed to run the actual tests once the project setup was ready
+
+ISSUES ENCOUNTERED:
+- How the tie would be stored in the database was still undecided
+- Passing session tests did not verify what would happen to saved rankings if the user abandoned or completed a rerank
+- The sandbox could not run mvn test
+
+HOW I FIXED IT:
+- Kept the session's tie result separate from any assumed database columns
+- Left deletion of the old reranked entry for the future save transaction, rather than treating starting a session as a database update
+- Kept the two test classes for the later Maven setup and did not count the stub run as database or service verification
+
+================================================================================
+SESSION 3: Remaining-Work Plan
+================================================================================
+
+PROMPT 5:
+"Create a document outlining the remaining Member 3 work now that the scoring and comparison classes are implemented. Include the files, tests, and decisions that still need coordination with other members."
+
+AI RESPONSE SUMMARY:
+- Claude created the Member 3 remaining-work document
+- Separated the completed pure logic from the models, DAO, service, servlet, database tests, performance test, and endpoint documentation still needed
+- Included schema decisions, member handoffs, the test matrix, and a definition of done
+- Clarified that proposed endpoint routes and defaults were suggestions until agreed with the relevant members
+
+WHAT I LEARNED:
+- Having Claude write out the remaining work helped me see how much was still needed, even though the comparison algorithm itself was already implemented
+- The save operation still needed to lock rows, check that the list had not changed, update positions and scores, write the event, and roll back if any part failed
+- I was able to give this document to Copilot later along with the repository, so it could check what had actually been completed by the other members instead of going only by the original plan
+
+HOW I FIXED IT:
+- Used the remaining-work document as context for the later Copilot review
+- Left the proposed routes and unresolved defaults as decisions to confirm rather than treating them as finished implementation
+
+================================================================================
+SESSION 4: Project and Test Setup
+================================================================================
+
+PROMPT 6:
+"Set up the project structure and Maven configuration according to README.md and CLAUDE.md. Include JUnit 5 and put the ranking tests in the appropriate test folder."
+
+AI RESPONSE SUMMARY:
+- Copilot created the feature packages and frontend folders
+- Added pom.xml for Java 17 and Tomcat 10.1 with the required application and test dependencies
+- Moved ScoreMathTest.java and RankingSessionTest.java from src/main/java to src/test/java
+- Added the project conventions and build-output ignores
+
+WHAT I LEARNED:
+- I thought the project might already be set up for Maven because of the folders, but Copilot found that pom.xml was missing
+- Test classes can keep the same package as the classes they test while being stored separately in src/test/java
+
+ISSUES ENCOUNTERED:
+- Jakarta and Gson imports were marked as missing even though their dependencies were declared
+- My local Maven commands first reported the wrong directory, then failed to read pom.xml with "Operation not permitted"
+
+HOW I FIXED IT:
+- Kept the Jakarta imports because they matched Tomcat 10.1
+- Used the absolute POM path and checked the file directly with head, which also failed and showed that the problem was file access rather than just Maven
+- Copilot suggested checking macOS permissions and moving the repository outside Documents. The chat does not confirm the final fix, although the later implementation chat reported a successful test run
+
+================================================================================
+SESSION 5: Reviewing the Existing Ranking Code
+================================================================================
+
+PROMPT 7:
+"Compare Member 3's remaining-work notes with the current repository. I want to know which ranking features are already implemented, what I can add now, and what still needs another member's work."
+
+AI RESPONSE SUMMARY:
+- Copilot found RankingSession, RankingTier, and ScoreMath already implemented
+- RankingSession covered binary insertion, ties, skipping, restricted comparison ranges, and progress estimates
+- The existing tests covered session behavior and tier score ranges
+- Identified tier boundaries, a RankedEntry model, and ranking-read queries as work that could proceed
+- Found ranking TODOs in ProfileDAO and a query in ItemDAO that belonged with ranked-entry reads
+
+WHAT I LEARNED:
+- Even though the comparison classes worked, saving the result was still a separate task. I needed to keep that distinction when checking how much of Member 3 was complete
+- Copilot found TODOs for my part in other members' files, which I would have missed if I had only checked com.melo.ranking
+- Providing both the remaining-work document and the current code helped Copilot identify what I could add without redoing the classes that Claude had already created
+
+ISSUES ENCOUNTERED:
+- The final database schema and tie-storage format were still undecided
+- Ranking saves needed to coordinate with Member 6's event interface, Member 4's frontend contract, and Member 7's rules for added_at
+- Choosing those details independently could have produced code that did not match the other members' features
+
+HOW I FIXED IT:
+- Asked Copilot to implement the work that was not blocked and include TODOs where another member's work was still needed
+- Separated that implementation into helpers, a model, and read-only DAO work, as described below
+
+================================================================================
+SESSION 6: Tier Boundaries and Tie Scores
+================================================================================
+
+PROMPT 8:
+"I want a helper that finds where an item can be inserted within its selected tier. Handle when the tier is empty as well, and add tests for the boundaries."
+
+AI RESPONSE SUMMARY:
+- Added TierSpan.java with forTier(), which takes the ordered tiers and the selected tier
+- Returns a Range with low and high insertion boundaries for use with RankingSession.restrictRange
+- Checks that tiers are ordered Liked, Okay, Disliked
+- Rejects missing inputs, null entries, and lists that are out of tier order
+- Added TierSpanTest.java
+
+WHAT I LEARNED:
+- Copilot handled not just finding an existing tier, but also where a tier should go if it has no entries yet. An empty Okay tier, for example, still belongs between Liked and Disliked
+- The upper boundary is after the last existing entry in the tier, meaning that it is also a valid place to insert a new entry
+- The helper also checks that the tiers are in the correct order before calculating the range, which avoids returning a range based on a list that is already incorrectly arranged
+
+ISSUES ENCOUNTERED:
+- Looking only for the first and last matching tier would not handle a tier with no entries
+- The list indexes used by this helper start at 0, while saved RankedEntry positions start at 1
+
+HOW I FIXED IT:
+- Used Copilot's helper to return the matching tier's start and end when it exists
+- When the tier is absent, the helper finds the first lower tier and returns that insertion point for both boundaries
+- If no lower tier exists, both boundaries point to the end of the list
+- Kept the insertion boundaries distinct from the database position values
+
+--------------------------------------------------------------------------------
+
+PROMPT 9:
+"Add score recalculation for a tier so that tied items receive the same score. Keep it independent of the database tie format, since that has not been decided yet."
+
+AI RESPONSE SUMMARY:
+- Added TierScoreRecalculator.java using a list of groups ordered from best to worst
+- Each inner group represents items tied at the same rank level
+- Calls ScoreMath.score() once per group, then assigns that score to every entry in the group
+- Returns an EntryScore for each item while preserving the group and item order
+- Added tests for tied scores, empty tiers, and invalid groups
+
+WHAT I LEARNED:
+- Although the database format for ties was still undecided, Copilot was able to implement the calculation using groups in memory. This let me make progress without choosing the column format myself
+- The groups are what get counted for the score calculation, not every individual item. This corresponds with the earlier decision that tied items should share one rank level
+- I could check that the tied scores were calculated correctly here, but I would still need another test later to see whether they were saved correctly in the database
+
+ISSUES ENCOUNTERED:
+- The final representation of ties in ranked_entries was not settled
+- Empty groups or groups containing null would not represent a valid rank level
+
+HOW I FIXED IT:
+- Kept the helper separate from SQL and used the existing ScoreMath calculation
+- Returned an empty result for an empty tier, but rejected missing tiers, missing group lists, empty groups, and null entries
+- Added a test with one first item, two tied middle items, and one last item in the Liked tier, expecting scores of 10.0, 8.5, 8.5, and 7.0
+
+CODE SNIPPET USED:
+```java
+BigDecimal score = BigDecimal.valueOf(
+        ScoreMath.score(tier, rank, orderedTieGroups.size()));
+for (T entry : group) {
+    result.add(new EntryScore<>(entry, score));
+}
+```
+
+================================================================================
+SESSION 7: RankedEntry Model and Database Reads
+================================================================================
+
+PROMPT 10:
+"Create RankedEntry to hold a saved ranking's IDs, position, tier, score, and added time. Validate those values, but leave the tie metadata open until the database format is confirmed."
+
+AI RESPONSE SUMMARY:
+- Added RankedEntry.java as a record with entryId, userId, itemId, position, tier, score, and addedAt
+- Requires positive IDs and a position of at least 1
+- Requires a tier, score, and addedAt value
+- Uses BigDecimal for the score and checks that it fits the selected tier's score range
+- Requires the score to be representable at one decimal place without rounding
+- Added model tests and a TODO for the unresolved tie metadata
+
+WHAT I LEARNED:
+- Copilot added checks in RankedEntry itself, so an invalid score or position would be caught when creating the object rather than only when trying to save it
+- The score needs to be within the range of its specific tier, not just a number between 0 and 10. For example, a score of 8.0 would not make sense for an Okay entry
+- RankedEntry represents an entry that already has an ID, so the positive-ID requirement makes sense here even though an item that has not been saved yet would not have that ID
+
+ISSUES ENCOUNTERED:
+- A valid score for one tier could still be invalid for another tier
+- Silently rounding an overly precise score could hide an incorrect calculation
+- Adding guessed tie fields would have made the model depend on a database decision that had not been made
+
+HOW I FIXED IT:
+- Used the validation in the record constructor to check the IDs, position, required fields, precision, and tier range
+- Used setScale(1, RoundingMode.UNNECESSARY) so values requiring rounding are rejected
+- Left the tie representation as a documented TODO
+
+--------------------------------------------------------------------------------
+
+PROMPT 11:
+"Move the ranked-list and shared-item queries from ProfileDAO into RankedEntryDAO. Keep the visibility rules, and make sure song and album ranks are numbered separately."
+
+AI RESPONSE SUMMARY:
+- Added rankedList() and sharedItems() to RankedEntryDAO
+- rankedList() filters by owner and item type, joins the item details, and returns entries in position order
+- sharedItems() finds items appearing in both users' lists and returns each user's rank for those items
+- Uses row numbering for displayed ranks, with separate numbering by item type in the shared-item query
+- Reuses VisibilityPolicy so the queries keep the existing restrictions on who can view another user's list
+- Uses PreparedStatements and a connection supplied by the caller
+
+WHAT I LEARNED:
+- Songs and albums need their own displayed ranks, so an album between two songs should not cause the second song to appear as number 3. The query can number the results appropriately without changing the saved positions
+- I needed to keep the visibility check for the shared-items comparison too, since otherwise a user could learn what was in a private list just by comparing it with their own
+- Passing the Connection into the DAO lets the service decide when to commit or roll back, which will matter when several changes need to be saved together
+
+ISSUES ENCOUNTERED:
+- Moving the queries could accidentally change who was allowed to see the results
+- A shared item needs both users' ranks, rather than just one position attached to the item
+- Database reads still needed verification against melo_test
+
+HOW I FIXED IT:
+- Kept the visibility condition in the SQL rather than relying only on the page to hide private results
+- Returned RankedListItem and SharedListItem records for the two result shapes
+- Kept myRank and theirRank separate in the shared-item results
+- Added database-backed tests for the expected list and comparison behavior
+
+--------------------------------------------------------------------------------
+
+PROMPT 12:
+"Move the already-ranked query out of ItemDAO as well, and update the profile, social, and search code to use RankedEntryDAO. Check for any callers still using the old methods."
+
+AI RESPONSE SUMMARY:
+- Copilot moved the already-ranked query into RankedEntryDAO
+- Updated ProfileService, SocialService, and SearchService to use the ranking DAO
+- Updated the affected tests and feature READMEs
+- Checked for references left behind after the methods moved
+- Added a ranking README describing the implementation and remaining handoffs
+
+WHAT I LEARNED:
+- Moving the queries was not just a matter of copying them into RankedEntryDAO. Copilot also had to change the services and tests that still called them in the old location
+- Although the already-ranked query was in ItemDAO for search, it was checking ranking data rather than just item information, so it made sense to move it with the other ranking queries
+- Since this affected other members' code as well as mine, updating the READMEs helped explain where the methods had gone and what should be called now
+
+HOW I FIXED IT:
+- Used the updated callers along with the new DAO rather than leaving duplicate versions of the queries
+- Updated the related documentation so that it pointed to the new location
+- Kept the DAO read-only while the write-side schema and event decisions were still pending
+
+================================================================================
+SESSION 8: Tests and Remaining Integration Work
+================================================================================
+
+PROMPT 13:
+"Add tests for the new helpers, model validation, and ranked-entry reads. Run the suite and specify which database checks could not run without melo_test."
+
+AI RESPONSE SUMMARY:
+- Copilot added helper and model tests, including the tier-boundary and tie-score cases
+- Added DAO tests for separate song/album numbering, list visibility, and shared items with both users' ranks
+- The visibility tests included a private list viewed by its owner, a non-follower, and a follower
+- Reported a successful mvn -q test run with 161 tests, 0 failures, 0 errors, and 37 skipped
+- Explained that the database-dependent tests required melo_test and those SQL paths still needed verification
+
+WHAT I LEARNED:
+- Copilot added tests for who was allowed to see a list, not just whether the list came back in order. The same query needed different results for the owner, a follower, and someone who did not follow the owner
+- Giving the two test users some different items as well as shared ones made it possible to check that the comparison only returned what they had in common
+- Although the test command succeeded, 37 tests were skipped. I could not count those as proof that the database queries worked just because the overall run had no failures
+
+ISSUES ENCOUNTERED:
+- The 37 skipped tests meant that the reported run did not establish that all database behavior was correct
+- Passing tests for the calculations did not establish that ranking saves, rollback, or concurrent writes worked
+
+HOW I FIXED IT:
+- Kept the database verification listed as remaining work
+- Recorded the detailed test result rather than treating all 161 tests as passing
+- Kept the distinction between tests that had been added and tests that had actually run
+
+--------------------------------------------------------------------------------
+
+PROMPT 14:
+"What is still missing from Member 3 now that the helpers and read queries are implemented? Include the remaining database writes, ranking service, endpoints, and integration tests."
+
+AI RESPONSE SUMMARY:
+- Copilot confirmed that Member 3 was not complete
+- Remaining DAO work included inserting and deleting entries, position shifts, duplicate checks, row locking, and saved score updates
+- RankingService still needed transactional add/rerank, reorder/remove operations, stale-list checks, rollback, and deadlock retries
+- Ranking events needed Member 6's interface so they could be written in the same transaction
+- Servlet routes and response fields needed Member 4's agreement, with shared authentication depending on Member 1
+- Persisted tie handling and the final schema needed Member 8, and the added_at behavior needed coordination with Member 7
+- Database-backed service tests still needed to verify saved positions, rollback, concurrent saves, abandoned sessions, and tie scores
+
+WHAT I LEARNED:
+- The session tests checked the comparison result, but they did not check the saved positions of all the other items afterward. That still needed to be tested once the saving code was implemented
+- The ranking update and its event need to succeed together. Otherwise, the saved list could change without the event being recorded, or an event could describe a change that did not actually get saved
+- Asking Copilot what was still missing was useful because the available work being finished did not mean that my whole assigned part was finished
+
+HOW I FIXED IT:
+- Left the remaining write operations and endpoints documented in the ranking README
+- Kept the implementation independent of decisions that were still pending instead of having the AI choose another member's contract
+- Identified the database and service tests that would need to be run once those parts were available
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Claude separating the scoring and comparison algorithm from the database work so I could implement and test those first
+- Testing every insertion position for lists of 0–100 rather than relying on a few sample comparisons
+- Comparing the existing ranking code and TODOs with my assigned work, so I could continue without rewriting what was already implemented
+- Handling empty tiers when finding insertion boundaries
+- Separating the tie-score calculation from the unfinished database representation
+- Finding the ranking queries in the profile and search code and updating the callers after moving them
+- Adding tests for privacy and separate song/album ranks, rather than only checking whether queries returned items
+
+Challenges I solved with AI help:
+- Handling answering, skipping, tying, and reranking within the binary-insertion session
+- Keeping distinct tie levels separate from scores that happen to match after rounding
+- Calculating valid insertion ranges while keeping the tier order
+- Giving tied entries the same score without assuming a tie-group column
+- Validating RankedEntry values before they were used elsewhere
+- Keeping existing visibility rules when centralizing the ranking reads
+- Separating work that could be implemented immediately from work that depended on another member's schema or API
+
+What I would do differently:
+- Rather than only giving the AI the original project plan, I would also give it the current repository and remaining-work notes from the start. This gave it a better idea of what was already there and what I actually needed it to add
+- I would include more of the possible cases in my initial prompts, such as an empty tier, tied items, or a private list, so that those behaviors are specified instead of only checking them afterward
+- When moving code, I would check not just the new class but also the features that used the old methods. A query staying the same does not help if another member's service is still calling it in the wrong place
+- I would set up melo_test earlier so that the database tests could actually run. Having the tests written was useful, but leaving them skipped meant I still did not know whether those parts worked
+- Before asking for the remaining service and servlet code, I would confirm the schema and response formats with the other members. Otherwise the AI might implement something that works on its own but does not match what the rest of the team needs
+
+Skills improved:
+- Using binary insertion to reduce the number of comparisons needed to rank an item
+- Checking algorithm boundaries and comparison counts with exhaustive tests
+- Writing and testing helpers independently of database access
+- Using records and constructor validation for ranking data
+- Reading SQL joins, row numbering, and visibility conditions
+- Refactoring shared DAO methods and updating their callers
+- Distinguishing unit-test results from database integration coverage
+- Giving the AI specific work within an existing team's responsibilities
+
+Time spent: 7 hrs
+AI tools used: Claude / GitHub Copilot
