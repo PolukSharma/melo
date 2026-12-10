@@ -65,8 +65,11 @@ public final class RankingService {
 
     Workflow begin(long userId, long itemId, String rawTier, boolean rerank) throws SQLException {
         RankingTier tier;
-        try { tier = RankingTier.valueOf(rawTier == null ? "" : rawTier.toUpperCase(Locale.ROOT)); }
-        catch (IllegalArgumentException e) { throw invalid("Choose Liked, Okay, or Disliked."); }
+        // The requirements call the middle starting point "unsure"; the design calls it Okay. Same tier.
+        String tierName = rawTier == null ? "" : rawTier.trim().toUpperCase(Locale.ROOT);
+        if (tierName.equals("UNSURE")) tierName = "OKAY";
+        try { tier = RankingTier.valueOf(tierName); }
+        catch (IllegalArgumentException e) { throw invalid("Choose Liked, Okay (unsure), or Disliked."); }
         try (Connection conn = database.connect()) {
             conn.setAutoCommit(false);
             try {

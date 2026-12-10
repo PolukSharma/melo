@@ -66,6 +66,15 @@ class RankingServiceTest {
         assertEquals(10.0, dao.rows.get(0).score().doubleValue());
     }
 
+    @Test void unsureIsTheSameStartingTierAsOkay() throws Exception {
+        Fixture db = new Fixture(); FakeDAO dao = new FakeDAO(); Events events = new Events();
+        RankingService service = new RankingService(db, dao, events);
+        var flow = service.begin(1, 5, "Unsure", false);
+        assertTrue(service.state(flow).finished());
+        double score = dao.rows.get(0).score().doubleValue();
+        assertTrue(score >= 4.0 && score <= 6.9, "unsure should land in the Okay score range, was " + score);
+    }
+
     @Test void unfinishedComparisonsDoNotWriteAnything() throws Exception {
         Fixture db = new Fixture(); FakeDAO dao = new FakeDAO(); Events events = new Events();
         dao.rows.add(RankingListsTest.row(1, RankingTier.LIKED, null));
