@@ -1,0 +1,294 @@
+# AI Log
+# Melo - CSCI 201 Final Project
+# Rajvi Shah
+# 12/4/2026
+
+================================================================================
+SESSION 1: Planning Explore and the Charts
+================================================================================
+
+PROMPT 1:
+"On my Melo project, I am in charge of Explore – which includes the rating bar chart, and the Community Chart. I've attached the documentation I've created thus far. What files should I work in, and which parts depend on systems that other members have not implemented yet?"
+
+AI RESPONSE SUMMARY:
+- Said to start with ChartMath because it can be tested without a database
+- Order was ChartMath, ExploreDAO, ExploreService, ExploreServlet, then the pages and scripts
+- Listed 4 GET endpoints: api/explore, api/explore/item, api/charts/distribution, and api/charts/community
+- Pointed out what I'd be waiting on: the schema (ranked_entries.score, added_at, follows), the session userId from Member 1, shared.css and navigation.js from Member 4, the item page from Member 2, and the visibility rules from Member 5
+- Asked what the 30-day window means, how average position is defined, if Friends includes private users, and if a review counts as a rating
+
+WHAT I LEARNED:
+- I could start my part without waiting for the database
+- Explore and the charts only read data, so the hard part was agreeing with the other members on what the data means, not writing the queries
+- Claude's defaults were only suggestions, I still had to check them with the other members
+
+ISSUES ENCOUNTERED:
+- Nothing was decided yet about the 30-day window, average position, the Friends scope, or how reviews count
+
+HOW I FIXED IT:
+I had Claude write the chart math first so I could test it. I wrote my decisions in a Semantics section of the README, including that a review counts as one completed ranking.
+
+================================================================================
+SESSION 2: Chart Score and Rating Bands
+================================================================================
+
+PROMPT 2:
+"Write a pure Java class with no DB or servlet code so I can unit test it. It needs the Community Chart score (n * avg + C * m) / (n + C) with C = 10, and 11 rating bands using FLOOR(score) where 10.0 gets its own band."
+
+AI RESPONSE SUMMARY:
+- Made ChartMath.java with chartScore() and bandFor()
+- chartScore() pulls an item's average toward the mean of all ratings, so an item with a few ratings doesn't beat one with many
+- bandFor() uses FLOOR(score), so 0.0 to 10.0 land in bands 0 to 10
+- C is a constant so the weight is in one place
+
+WHAT I LEARNED:
+- The chart score is a weighted average, so one 10 rating can't put an item at the top
+- 10.0 needs its own band, FLOOR(10.0) is 10, which is why there are 11 bars and not 10
+- An item with no ratings (n = 0) should just get the mean
+
+ISSUES ENCOUNTERED:
+- The first version didn't say what happens when n is 0 or negative
+- The SQL only returns the bands that have ratings, but the chart needs all 11 bars every time
+- The scores sent to the browser weren't rounded the same way
+
+HOW I FIXED IT:
+chartScore returns the mean when n is 0 or less, like TC-43 says. I added toBands() to turn the SQL rows into an array of 11 counts, and each band is kept between 0 and 10. I also added round1() and round2() for the numbers sent to the browser. I checked the formula by hand first: one rating of 10 with a mean of 5 gives 60/11, about 5.45.
+
+CODE SNIPPET USED:
+```java
+public static double chartScore(long n, double averageScore, double meanAll) {
+    if (n <= 0) {
+        return meanAll;
+    }
+    return (n * averageScore + C * meanAll) / (n + C);
+}
+```
+
+================================================================================
+SESSION 3: Explore Queries and Privacy Scope
+================================================================================
+
+PROMPT 3:
+"Write JDBC for the Explore page: the most-ranked songs or albums in the last 30 days, sorted either by number of distinct users or by average position. Positions may be numbered across both songs and albums in one list."
+
+AI RESPONSE SUMMARY:
+- Made ExploreDAO.topItems() with a query that uses ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY position) to get each user's place within one item type
+- Counted distinct users per item and averaged those places
+- Filtered by added_at for the last 30 days and limited the results
+- Added itemStats() so the item page can show the average position and how many users ranked it
+
+WHAT I LEARNED:
+- Average position has to be the place in the user's list for that item type, using the saved position would be wrong if songs and albums share one numbering
+- Counting distinct users matters so one user can't count twice for the same item
+- Sorting by two things needs tie-breakers, or the order can change between requests
+
+ISSUES ENCOUNTERED:
+- Private lists could have leaked into the public community view
+- The 30-day window only works if added_at gets updated when someone re-ranks, which is Member 3's part
+- I couldn't test the SQL without the schema and saved rankings
+
+HOW I FIXED IT:
+I joined to users with is_public = 1, so privacy is handled in the query and not in the browser. The 30-day start time is a parameter, results are capped at 50, and ties are broken by rank_count and then item_id. Every query uses PreparedStatement. I put the added_at requirement in the README as a handoff to Member 3.
+
+--------------------------------------------------------------------------------
+
+PROMPT 4:
+"The All chart should be the same for every viewer so it can be cached, and Friends should only use people the viewer follows. How should I enforce that in the SQL instead of in the browser?"
+
+AI RESPONSE SUMMARY:
+- Suggested one join per scope: users.is_public = 1 for All and a join on follows for Friends
+- Said to keep All the same for every viewer so one cached result works for everyone
+- Made a Scope enum with a parse() method that rejects anything else
+- Used the same scope rule for the rating distribution and the Community Chart
+
+WHAT I LEARNED:
+- Since the scope is picked in the SQL join, the same queries work for both All and Friends
+- A Friends result depends on who the viewer follows, so it can't be shared between users like All can
+- A follower is allowed to see a private list, so Friends has to include private users the viewer follows
+
+ISSUES ENCOUNTERED:
+- These queries are anonymous so they don't need the per-list rule in VisibilityPolicy, but they still had to give the same result for followers
+- A follow, unfollow, or privacy change could leave old results in the cache
+
+HOW I FIXED IT:
+I decided Friends includes private users the viewer follows, and wrote in the README that this matches VisibilityPolicy for followers. I wrote ChartCache.invalidateAll() and noted in my README that Member 5 should call it after every follow, unfollow, and privacy change.
+
+================================================================================
+SESSION 4: Cache, Refresh Job, and Endpoints
+================================================================================
+
+PROMPT 5:
+"I need a 15-minute in-memory cache for Community Chart results, keyed by item type, scope, and viewer, plus a background job that recomputes the public charts every 15 minutes. The job must keep running if one refresh throws."
+
+AI RESPONSE SUMMARY:
+- Made ChartCache.java with a ConcurrentHashMap and a 15-minute time limit
+- Added get(key, loader), put(), and invalidateAll()
+- Made ChartRefreshJob.java with a ScheduledExecutorService that runs every 15 minutes
+- Explained how JobsBootstrap should call start() and stop()
+
+WHAT I LEARNED:
+- The viewer id only needs to be in the cache key for Friends, putting it in the All key would make a copy of the same chart for every user
+- A scheduled job stops running if an exception isn't caught
+- The refresh job only reads from the database, so it doesn't slow down people who are ranking
+
+ISSUES ENCOUNTERED:
+- One failed refresh could end the schedule
+- The job thread could keep the server from shutting down
+
+HOW I FIXED IT:
+I catch RuntimeException in the job, so an old chart stays up instead of no chart. I made the scheduler thread a daemon thread. I noted in my README that Member 8 should start and stop ChartRefreshJob from JobsBootstrap.
+
+--------------------------------------------------------------------------------
+
+PROMPT 6:
+"Write one servlet for four GET endpoints: explore list, item stats, rating distribution, and community chart. Use our {ok, data} / {ok, error} envelope, return 401 if nobody is logged in, and 400 for bad parameters."
+
+AI RESPONSE SUMMARY:
+- Made ExploreServlet.java with a switch on the servlet path
+- Added helper methods for the success and error responses
+- Returns 400 for bad parameters, 404 for an unknown item, and 500 for database errors
+- Made ExploreService with topItems(), itemDetails(), distribution(), and communityChart()
+
+WHAT I LEARNED:
+- The envelope and headers have to match the other members' APIs so the frontend reads every response the same way
+- Friends results depend on who the viewer follows, so the browser shouldn't cache them
+- If validation throws IllegalArgumentException, one catch block can return 400 for every endpoint
+
+ISSUES ENCOUNTERED:
+- Member 1's shared login filter wasn't on main yet
+- Null fields could get left out of the JSON, which wouldn't match the social endpoints
+
+HOW I FIXED IT:
+I compared the servlet with SocialHttp and matched its envelope and headers, and added Cache-Control: no-store. I used serializeNulls so every field is always there. The session userId is read as a Number, with a TODO to swap in the shared filter. Scope.parse() and normalizeType() throw, so bad input returns BAD_REQUEST.
+
+================================================================================
+SESSION 5: Rating Chart, Explore Page, and Community Chart Page
+================================================================================
+
+PROMPT 7:
+"Write a dependency-free JavaScript rating bar chart with 11 bars and an All/Friends toggle. It should show loading, empty, and error states, be readable by screen readers, and never use innerHTML. The item page owner needs to be able to embed it with one call."
+
+AI RESPONSE SUMMARY:
+- Made melo-charts.js, which sets up window.MeloCharts
+- Added mountRatingChart(container, itemId), mountItemStats(container, itemId), and fetchJson(url)
+- fetchJson unwraps the {ok, data} envelope and throws an Error with the server's message if it fails
+- Drew the bars as a list, with each bar's height scaled to the biggest count
+
+WHAT I LEARNED:
+- textContent instead of innerHTML means item titles and other server data can't be read as HTML
+- An aria-label on the list and on each bar lets a screen reader say what each bar is
+- Two mount functions let Member 2 put the chart on the item page without knowing how it works
+
+ISSUES ENCOUNTERED:
+- An item with no ratings shouldn't show eleven empty bars
+- An expired session returns 401, which shouldn't show up as an error message in the chart
+
+HOW I FIXED IT:
+It shows "No ratings yet." when the total is 0, and a 401 redirects to login.html. I exposed mountRatingChart, mountItemStats, and fetchJson as the public functions for Member 2's item page.
+
+--------------------------------------------------------------------------------
+
+PROMPT 8:
+"Build an Explore page with a Songs/Albums toggle and a sort dropdown (number of users or average position), and a Community Chart page with type and scope toggles. Use our shared.css variables, and namespace my CSS so it can't clash with the other members' styles."
+
+AI RESPONSE SUMMARY:
+- Made explore.html, community-chart.html, explore.js, community-chart.js, and explore.css
+- Explore shows cards with cover art, title, artist, number of users, and average position
+- The Community Chart shows a ranked list with the chart score, average score, and number of ratings
+- Each item links to item.html?itemId=N
+
+WHAT I LEARNED:
+- Only using the variables from shared.css lets my pages match Member 4's styling without me restyling their classes
+- Starting every class with explore-, chart-, or rating-chart__ keeps my CSS from clashing with other pages
+- Each page needs its own loading, empty, and error states, and the empty message for Friends is different from All
+
+ISSUES ENCOUNTERED:
+- Some items have no cover art
+- shared.css and navigation.js from Member 4 weren't on main yet, so I couldn't see the pages in the full layout
+
+HOW I FIXED IT:
+I added a placeholder for items without cover art and the MusicBrainz and Cover Art Archive credit on the Explore page. I wrote the empty messages for the 30-day window and for Friends. I'm leaving the layout check until Member 4's files are merged.
+
+================================================================================
+SESSION 6: Tests and Handoffs
+================================================================================
+
+PROMPT 9:
+"Write JUnit 5 tests for TC-43 and TC-44: a single rating is pulled toward the mean, zero ratings returns the mean, a well-rated item with many ratings beats a single 10, and scores 9.9, 10.0, 7.0, 7.0 give the bands [0,0,0,0,0,0,0,2,0,1,1]."
+
+AI RESPONSE SUMMARY:
+- Made ChartMathTest.java with tests for the chart score and the band boundaries
+- Checks that 9.9 is in band 9 and 10.0 is in band 10
+- Checks that 9.9, 10.0, 7.0, and 7.0 give the expected 11 bars
+- Said the SQL can't be tested without a database
+
+WHAT I LEARNED:
+- The tests have to check the boundaries and not just a normal score, 10.0 is where an off-by-one in the bands would show
+- Sorting by the weighted score and by the raw average give different orders, an item with one 10 should rank below an item with 50 ratings averaging 8.5
+- Passing tests for the math doesn't mean the SQL is right
+
+ISSUES ENCOUNTERED:
+- The tests only cover the pure logic, the queries, pages, and the 2-second load target (TC-54) aren't tested
+- Those need the schema, saved rankings, and shared.css and navigation.js on main
+
+HOW I FIXED IT:
+I added a test that ExploreService.rank() sorts by the weighted score and not the raw average, and one that checks bad scope and type values are rejected. I listed the database and TC-54 tests as remaining work in the README.
+
+--------------------------------------------------------------------------------
+
+PROMPT 10:
+"Write the README for my package: the files, the endpoints with example responses, the semantics we need to confirm, and a handoff list for each member who has to change something because of my code."
+
+AI RESPONSE SUMMARY:
+- Made the Explore README with a file table, a status table, and the 4 endpoints with example JSON
+- Wrote a Semantics section for the 30-day window, average position, the All and Friends scopes, and the chart score formula
+- Added a handoff list for Members 1, 2, 3, 4, 5, and 8
+- Added the snippet for putting the chart on the item page
+
+WHAT I LEARNED:
+- Writing out the handoffs showed me how much of my part depends on other members, like score and added_at from Member 3 and invalidateAll() from Member 5
+- Example JSON gives the frontend members something to check against before the endpoints run
+- Splitting done from untested made the status clearer than just saying it was finished
+
+HOW I FIXED IT:
+I kept the status table honest: the unit tests are written but not run in CI yet, and the SQL, pages, and TC-54 aren't tested. The handoffs are written as requests to confirm, not as things already agreed.
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Having the chart math separate from the database so I could build and test it first
+- Explaining why the chart score is weighted and why 10.0 needs its own band
+- ROW_NUMBER() so average position works whether songs and albums are numbered together or separately
+- Handling the All and Friends scopes in the SQL so the browser never gets data the viewer shouldn't see
+- Keeping the shared All chart separate from the Friends chart so only All is cached for everyone
+- Writing the README handoffs so the other members knew what to change
+
+Challenges I solved with AI help:
+- Turning the SQL rows into an array so the chart always has 11 bars
+- Getting average position per item type
+- Keeping private lists out of the public view but still counting them for followers
+- Keeping a failed refresh from stopping the scheduled job
+- Matching the envelope and headers of the other members' APIs
+- Making a chart other members can put on their page without knowing how it works
+
+What I would do differently:
+- Give the AI the other members' current code at the start, so it could see the envelope, headers, and session handling I had to match
+- Agree on the schema with Member 8 earlier, like the score column and added_at, so I could test the SQL while writing it
+- Set up melo_test earlier, the tests were useful but without a database I still didn't know if the queries worked
+- Put more edge cases in my first prompts, like an item with no ratings, a private list, and an empty Friends list, instead of fixing them after
+- Check the Friends rule with Member 5 before writing the SQL, since the cache invalidation depends on it
+
+Skills improved:
+- Writing logic that can be unit tested without a database
+- Reading SQL joins, ROW_NUMBER(), and aggregates
+- Handling privacy in queries and not in the browser
+- Setting up a time-based cache and a scheduled job
+- Building JSON endpoints with a shared envelope and validation
+- Writing accessible JavaScript with no libraries that avoids innerHTML
+- Working out handoffs with other members
+- Telling the difference between unit tests passing and the database actually being tested
+
+Time spent: 6 hrs
+AI tools used: Claude
