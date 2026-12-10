@@ -5,15 +5,19 @@ document.addEventListener("DOMContentLoaded", async function () {
         return;
     }
 
-    // Guests (not signed in) only get the public Community Chart. If the session check fails,
-    // fall back to the full menu; the server still protects every page and endpoint.
+    // Guests (not signed in) can only open the public Community Chart; every other page redirects
+    // them to login. So only that page needs a session check; the rest render the full menu at once.
+    // If the check fails, fall back to the full menu: the server still protects every page and endpoint.
+    const currentPage = window.location.pathname.split("/").pop();
     let guest = false;
-    try {
-        const response = await fetch("api/auth/session", {credentials: "same-origin", cache: "no-store"});
-        const payload = await response.json();
-        guest = response.ok && payload.data && payload.data.authenticated === false;
-    } catch (error) {
-        guest = false;
+    if (currentPage === "community-chart.html") {
+        try {
+            const response = await fetch("api/auth/session", {credentials: "same-origin", cache: "no-store"});
+            const payload = await response.json();
+            guest = response.ok && payload.data && payload.data.authenticated === false;
+        } catch (error) {
+            guest = false;
+        }
     }
 
     if (guest) {
@@ -47,7 +51,6 @@ document.addEventListener("DOMContentLoaded", async function () {
                 <a class="nav-link" href="community-chart.html">Charts</a>
                 <a class="nav-link" href="playlist.html">Playlist</a>
                 <a class="nav-link" href="profile.html">Profile</a>
-                <a class="nav-link" href="account.html">Account</a>
 
                 <button class="logout-button" id="logoutButton">
                     Log out
@@ -57,8 +60,6 @@ document.addEventListener("DOMContentLoaded", async function () {
         </nav>
     `;
     }
-
-    const currentPage = window.location.pathname.split("/").pop();
 
     document.querySelectorAll(".nav-link").forEach(function (link) {
         if (link.getAttribute("href") === currentPage) {

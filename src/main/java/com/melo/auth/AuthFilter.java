@@ -27,6 +27,10 @@ public final class AuthFilter implements Filter {
             response.setHeader("Cache-Control", "no-store, max-age=0");
             response.setHeader("Pragma", "no-cache");
             response.setDateHeader("Expires", 0);
+        } else {
+            // Browsers revalidate CSS/JS on every load (a cheap 304 when unchanged), so an updated
+            // page is never paired with an old cached script or stylesheet.
+            response.setHeader("Cache-Control", "no-cache");
         }
         boolean signedIn = AuthContext.userId(request) != null;
         boolean accountPage = path.equals("/login.html") || path.equals("/register.html");
