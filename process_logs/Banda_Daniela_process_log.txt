@@ -1,0 +1,365 @@
+# AI-Assisted Development Log
+# Melo - CSCI 201 Final Project, Member 2
+# Student Name: Daniela Banda
+# Date: 12/4/2026
+
+================================================================================
+SESSION 1: MusicBrainz Client and Item Model (December 2-3)
+================================================================================
+
+PROMPT 1:
+"I need you to do the following: 1. See the Code Responsibilites Page and Look
+for my name 'Daniela Banda' and do that portion ONLY. It's the Music search and
+metadata row. Operate as if the other sections are already completed by my
+teamates. You are in your own branch for this and the repo currently DOES NOT
+have anything in it. ONLY create NECESSARY files, do NOT create any files that
+are redundant, or conflict with my teammates portions. 2. ive attached a pdf
+with the entire details and scope of the project, READ THROUGH ALL of it for
+context on what needs to be accomplished for this project in terms of my
+portion. 3. DO NOT push code to the branch, I will do that. 4. IF you are
+confused or not sure on how to proceed on certain portions, and a decision
+needs to be made, ASK ME. DO NOT guess or assume my answer or preference."
+
+AI RESPONSE SUMMARY:
+- My area (from the Coding Responsibilities page): search, cached music data,
+  item pages, rate limiting, cached fallback, attribution, and the metadata
+  refresh job. I own TC-11 to TC-14 and TC-47 to TC-51
+- Before writing code, Claude asked me 8 design questions where the PDF left a
+  gap or the answer touched a teammate's area (see ISSUES below)
+- Songs are MusicBrainz "recordings"; albums are "release groups" of type
+  Album or EP
+- Cover images are Cover Art Archive URLs built from the release-group ID.
+  Melo saves only the URL and never downloads the image
+- MusicBrainz allows about 1 request per second per IP and requires a
+  User-Agent with contact details, so every request goes through one shared
+  RateLimiter and the User-Agent comes from MELO_MB_USER_AGENT
+- MusicBrainz search uses Lucene query syntax, so user text has to be escaped
+- Several recordings often share a title and artist (remasters, duplicates),
+  so search merges them and keeps the one that appears on the most releases
+- The MusicSource interface keeps the rest of Melo independent of MusicBrainz
+  (design section 5.1)
+
+WHAT I LEARNED:
+- An API's terms of use turn into code requirements: the User-Agent, the
+  request limit, attribution, and not storing cover images.
+- A rate limiter only works if the whole app shares ONE instance, so
+  MusicBrainzClient.getDefault() returns a single shared client.
+- Escaping Lucene syntax is the same idea as PreparedStatement and as building
+  JSON with Gson in Assignment 3: never paste user text straight into a query.
+
+CODE SNIPPET USED:
+```java
+/** Reserves the next slot if it starts within maxWaitNanos. */
+private synchronized long reserve(long maxWaitNanos) {
+    long now = System.nanoTime();
+    long start = (!anyAcquired || now - nextFreeNanos >= 0L) ? now : nextFreeNanos;
+    long wait = start - now;
+    if (wait > maxWaitNanos) {
+        return -1L;                      // refused, and no slot is used up
+    }
+    nextFreeNanos = start + intervalNanos;
+    anyAcquired = true;
+    return wait;
+}
+```
+
+ISSUES ENCOUNTERED:
+- The repo was empty, so my teammates' shared code (database helper, login
+  check, shared CSS) didn't exist yet and I didn't know its names.
+- Searching songs AND albums takes 2 MusicBrainz requests, but only 1 is
+  allowed per second.
+- The class design says Song "adds album title" and Album "adds track count",
+  but the items table in the design has no columns for them.
+- The "Add" buttons have to start the ranking flow, which belongs to
+  Members 3 and 4.
+- Marking results "Already ranked" needs ranked_entries, which is Member 3's
+  table.
+
+HOW I FIXED IT (my answers to Claude's questions):
+- Use proposed names (com.melo.db.Database, session attribute "userId") and
+  list them so they can be renamed once teammates' code lands.
+- Wait for the 2nd request; if no slot frees up in time, that half falls back
+  to saved results with a message.
+- Ask Member 8 to add album_title and track_count to items.
+- The search component calls an onAdd(item) callback that Member 4's ranking
+  page supplies, and the item page links to ranking.html?add={itemId}.
+- Use my own read-only query on ranked_entries for "Already ranked".
+- Albums and EPs count as albums (singles already show up as songs).
+- The item page leaves empty slots that Member 7's chart script fills.
+- Maven isn't installed, so test parsing with a few live MusicBrainz searches
+  from a probe script kept outside the repo.
+
+================================================================================
+SESSION 2: Merging Main, Unit Tests, and Starting This Log (December 4)
+================================================================================
+
+PROMPT 2:
+"I merged main into my branch, can u continue where u left off, AND scan
+through the entire repo for the things my teammates have implemented? again, u
+are ONLY Member 2. Additionally create an AI_LOG for THIS portion (Member 2) 3.
+what do u need to continue? I see credit balance is low, why would that be?"
+
+AI RESPONSE SUMMARY:
+- Claude had no notes from Session 1, so it worked out where it left off from
+  the files: 8 classes and no tests
+- The merge only brought in Member 3's ranking logic (RankingSession,
+  ScoreMath). Member 7 had pushed only a README, and Surpreet's ranking and
+  playlist pages were on an unmerged branch using sample data
+- Member 7's README and Surpreet's ranking page both read the item field
+  "artist", not "artistName", so my JSON should use their names
+- Wrote 44 unit tests. HTTP handling is tested against a local fake server
+  (com.sun.net.httpserver), so no test calls the real MusicBrainz
+- Credits: usage is counted in tokens, every step re-sends the whole
+  conversation, Opus is the most expensive model, and "scan the entire repo"
+  adds a lot of context
+
+WHAT I LEARNED:
+- Use the JSON field names that the people calling your API already expect.
+- The JDK's built-in HttpServer can fake an API, so status-code handling (503
+  -> rate limited, 404 -> not found) is testable without the network.
+- Long AI sessions cost more per message as the context grows; /cost, /model,
+  and /clear help keep it down.
+
+CODE SNIPPET USED:
+```java
+@Test
+void http503IsReportedAsRateLimited() {
+    status = 503;
+    responseBody = "{\"error\": \"rate limited\"}";
+    MusicSourceException e = assertThrows(MusicSourceException.class,
+            () -> client().searchAlbums("ok computer", 5));
+    assertTrue(e.isRateLimited());
+}
+```
+
+ISSUES ENCOUNTERED:
+- Maven isn't installed on my laptop, so "mvn test" couldn't run.
+- A comment in Item.java said ranking sessions store whole items, but
+  Member 3's RankingSession stores only item IDs.
+- One test took 17 seconds the first time it ran.
+
+HOW I FIXED IT:
+- Claude compiled with javac --release 17 against the Gson and JUnit jars
+  already in my ~/.m2 folder and ran the JUnit console launcher: 64 of 64
+  passed (44 mine, 20 Member 3's).
+- Corrected the comment in Item.java.
+- Re-ran the class and it took 0.6 seconds, so the 17 seconds was a one-time
+  startup delay, not my code.
+
+================================================================================
+SESSION 3: Integrating With My Teammates (December 4)
+================================================================================
+
+PROMPT 3:
+"okay i merged the main again, look through again for merge conflicts, and
+integrate my portion to the teammates it belongs to!"
+
+AI RESPONSE SUMMARY:
+- No git conflicts. Main now had Member 5 (profiles, follows, privacy) and
+  Member 7 (Explore and charts); CLAUDE.md and the root README had been
+  deleted on main
+- Members 5 and 7 already query items with the design's column names
+  (artist_name, album_art_url, last_refreshed_at), which match mine
+- Member 5's ConnectionSource is the team's stand-in for Member 8's database
+  helper and Member 7 uses it too, so my code uses it as well
+- Member 7's Explore page already linked to item.html?itemId=N, which didn't
+  exist yet
+- Built ItemDAO, SearchService, SearchServlet, and the item page, which embeds
+  Member 7's average position and rating chart (MeloCharts)
+- Teammates' files were not edited; what each member needs is written in
+  search/README.md
+
+WHAT I LEARNED:
+- "Integrating" meant building against my teammates' code and documenting what
+  they need from me, not editing their files.
+- With Connector/J's default settings, INSERT ... ON DUPLICATE KEY UPDATE
+  reports 1 row for both a new row and an unchanged one, so the count can't
+  tell them apart. Reading the ID back through the unique key is reliable.
+- User text in a LIKE pattern needs escaping too, because % and _ are
+  wildcards.
+
+CODE SNIPPET USED:
+```java
+// Under Connector/J's default settings the affected-row count is 1 for both a new row and
+// an unchanged one, so read the ID back through the unique key instead of guessing.
+try (PreparedStatement ps = conn.prepareStatement(
+        "SELECT item_id FROM items WHERE item_type = ? AND external_id = ?")) {
+    ps.setString(1, item.getItemType().dbValue());
+    ps.setString(2, item.getExternalId());
+    ...
+}
+```
+
+ISSUES ENCOUNTERED:
+- Member 5's SocialHttp helpers are package-private, so my servlet couldn't
+  reuse them.
+- There's no MySQL test database (melo_test) on my laptop.
+
+HOW I FIXED IT:
+- Used the same response envelope and 401 check as Member 7's ExploreServlet.
+- ItemDAOTest runs only when MELO_DB_URL points at melo_test (Member 5's rule)
+  and deletes only the rows it created; otherwise it skips. Claude's run:
+  108 passed, 0 failed, 35 database tests skipped.
+
+--------------------------------------------------------------------------------
+
+PROMPT 4:
+"write me a sumarry commit"
+
+AI RESPONSE SUMMARY:
+- Claude started to stage my files with git add. I rejected it and said "no
+  just give me the MESSAGE. ie. text", and it gave me the commit message only.
+
+WHAT I LEARNED:
+- Say exactly what I want, and read each command before approving it. I
+  commit and push my own branch.
+
+--------------------------------------------------------------------------------
+
+PROMPT 5:
+"is there ANYTHING else that is part of my portion of the project that is left
+to do? (member 2)"
+
+AI RESPONSE SUMMARY:
+- Teammates' code expected nothing more from me, but without the design doc
+  Claude couldn't be sure. It listed the likely gaps (the refresh job, TC
+  numbers in tests) plus testing that hadn't happened yet (SQL against MySQL,
+  pages in a browser), and asked me to check the design doc.
+
+================================================================================
+SESSION 4: Finishing Member 2 Against the Full PDF (December 4)
+================================================================================
+
+PROMPT 6:
+"complete it. I have attached the full scope of our project (like all the
+details) are in the pdf attached. ONLY complete member2 tasks, and things that
+member2 needs to have for the other teammates to build their things."
+
+AI RESPONSE SUMMARY:
+- Compared my code with Member 2's section of the PDF and TC-11 to TC-14,
+  TC-47 to TC-51. Missing:
+  * search covered one type, but TC-11 expects songs AND albums
+  * no "Already ranked" mark (TC-12)
+  * MusicBrainz down returned a 500 error; TC-48 expects saved results with a
+    message
+  * no ItemServlet (one of the design's 8 servlets), no MetadataRefreshJob
+    (TC-49), no search component for Member 4, no "Add to my list" button
+- Claude found my Session 1 answers in the saved chat, so it didn't have to
+  ask me again
+- The search response is now {items, fromCache, message}
+- MetadataRefreshJob runs every 6 hours, refreshes items older than 30 days,
+  writes only to items, and waits 2 seconds between lookups so searches keep
+  most of the MusicBrainz limit
+- Tests are named with their TC numbers like Member 3's
+
+WHAT I LEARNED:
+- The PDF's "Done when" line and TC list are the real checklist for my part.
+- When an outside service is down, show what you already have with a clear
+  message instead of an error (graceful degradation).
+- A background job that shares a rate limit with users should leave room for
+  them, and scheduleWithFixedDelay (not FixedRate) keeps a slow run from
+  overlapping the next one.
+
+CODE SNIPPET USED:
+```java
+// Call the source before opening a connection, so a slow source never holds one.
+for (ItemType type : types) {
+    try {
+        live.put(type, type == ItemType.SONG
+                ? source.searchSongs(query, RESULTS_PER_TYPE)
+                : source.searchAlbums(query, RESULTS_PER_TYPE));
+    } catch (MusicSourceException e) {
+        LOG.log(Level.WARNING, "Music source failed (" + e.getReason() + "); using saved items", e);
+    }
+}
+boolean fromCache = live.size() < types.size();
+```
+
+ISSUES ENCOUNTERED:
+- The 500 error on a MusicBrainz outage didn't match TC-48.
+- Search returned one type at a time, which didn't match TC-11.
+
+HOW I FIXED IT:
+- Each type that fails falls back to saved items, and the response carries
+  "Music search is unavailable right now, so these are saved results." or,
+  with nothing saved, "...no saved results match. Please try again later."
+- Search with no type returns up to 10 songs, then up to 10 albums.
+- Claude's run: 116 passed, 0 failed, 36 database tests skipped (no
+  melo_test). TC-11, 12, 13, 14, 47, 48, and 49 pass.
+
+--------------------------------------------------------------------------------
+
+PROMPT 7:
+"Also do this urself, look through the chat for these notes: AI log. Add your
+Session 1 prompts and fill in the 'review notes' lines in AI_LOG_Member2.md."
+
+AI RESPONSE SUMMARY:
+- Claude found my Session 1 prompt and my 8 answers in the saved Claude Code
+  transcript on my laptop and added them to this log.
+
+--------------------------------------------------------------------------------
+
+PROMPT 8:
+"okay i merged main into my branch again, can u look over everything to
+ensure theres no conflicts?"
+
+AI RESPONSE SUMMARY:
+- No conflicted files and no conflict markers; the merge changed 0 files.
+  A simulated merge with Surpreet's ranking/playlist branch was also clean.
+
+--------------------------------------------------------------------------------
+
+PROMPT 9:
+"so if i create a PR and merge to main my portion is done?"
+
+AI RESPONSE SUMMARY:
+- The code is done, but the team's rules also need: Member 7 (my review
+  partner) running it, handoffs to Members 3, 4, and 8, testing in the
+  running app once Member 8's database exists, TC-51 once Member 3's
+  RankingService exists, and the final demo.
+
+--------------------------------------------------------------------------------
+
+PROMPT 10:
+"can u write the AI LOG as if it where me? ... use this as a guide."
+
+AI RESPONSE SUMMARY:
+- Claude rewrote this log in my Assignment 3 format, using my real prompts
+  from the saved chats.
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Asking me design questions before coding instead of guessing (Session 1)
+- Turning MusicBrainz's terms of use into code: the rate limiter, User-Agent,
+  and attribution
+- Checking my code against the PDF's TC list to find what was still missing
+
+Challenges I solved with AI help:
+- Sharing a 1 request/second limit between live searches and a background job
+- Falling back to saved results when MusicBrainz is down or busy
+- Saving search results without duplicates (unique key, then read the ID back)
+- Integrating with teammates' code without editing their files
+
+What I would do differently:
+- Keep this log from the first session instead of rebuilding it later
+- Install Maven and set up the melo_test database early so the database
+  tests actually run
+- Agree on JSON field names with the team before writing the API
+
+Key concepts learned:
+- External API integration with rate limiting and terms of use
+- Caching and graceful fallback when a service is unavailable
+- Upserts with a unique key in MySQL
+- Scheduled background jobs that don't block users
+- Reusable frontend components with callbacks (onAdd)
+- Testing with fakes and a fake HTTP server
+- Integrating my part with seven teammates' code
+
+Still to verify: the SQL against a real MySQL database, the pages in a
+browser, and TC-51 (refresh job while ranking).
+
+Time spent: ~6 hours (about 4 on December 2-3, about 2 on December 4)
+AI tools used: Claude (Claude Code in VS Code, Claude Opus 5.5)
