@@ -16,8 +16,7 @@ package com.melo.social;
  *
  * <p>Privacy is enforced in queries. {@link #canView} is the same rule for code that already has
  * the facts in hand; {@link #VISIBLE_OWNER_SQL} is the rule as SQL for other members' queries.
- *
- * <p>TODO(Member 1): confirm this rule at kickoff and point AuthService.setPublic() at it.
+
  */
 public final class VisibilityPolicy {
 

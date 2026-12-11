@@ -1,7 +1,6 @@
 /*
  * Shared helpers for the profile and friends pages (Member 5).
  * Exposes window.MeloSocial. Builds DOM with createElement/textContent only.
- * TODO(Member 1): switch request() to the shared browser request helper once it exists.
  */
 (function () {
     'use strict';
@@ -49,12 +48,46 @@
         });
     }
 
-    function post(path, data) {
-        return request(path, {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
+    // POSTs must carry the session's CSRF token (SocialHttp rejects them otherwise).
+    let csrfToken = null;
+
+    async function loadCsrfToken(force) {
+        if (csrfToken && !force) {
+            return csrfToken;
+        }
+        try {
+            const response = await fetch('api/auth/session', {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { Accept: 'application/json' }
+            });
+            const body = await response.json();
+            csrfToken = body && body.data && body.data.csrfToken ? body.data.csrfToken : null;
+        } catch (ignored) {
+            csrfToken = null;
+        }
+        return csrfToken;
+    }
+
+    async function post(path, data, retried) {
+        const token = await loadCsrfToken(false);
+        const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+        if (token) {
+            headers['X-CSRF-Token'] = token;
+        }
+        try {
+            return await request(path, {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify(data)
+            });
+        } catch (error) {
+            if (!retried && error.code === 'CSRF_INVALID') {
+                await loadCsrfToken(true);
+                return post(path, data, true);
+            }
+            throw error;
+        }
     }
 
     function el(tag, className, text) {

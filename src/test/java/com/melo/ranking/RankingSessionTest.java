@@ -12,8 +12,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+/** Reference group: {@code mvn test -Dgroups=reference}. Needs no database. */
+@Tag("reference")
 class RankingSessionTest {
 
     private static final long NEW_ITEM_ID = 1000L;

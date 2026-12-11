@@ -17,7 +17,7 @@ import java.util.List;
  *
  * <p>Reviews: the team's working decision (with Member 7) is that a "review" is a completed
  * ranking, so profiles show ranked lists and no written reviews.
- * TODO(Member 7): confirm at kickoff; if written reviews are required, Member 8 adds storage.
+ * This decision is documented in the project documentation.
  */
 public class ProfileService {
 

@@ -1,6 +1,8 @@
 package com.melo.social;
 
 import com.google.gson.Gson;
+import com.melo.auth.AccountException;
+import com.melo.auth.AuthContext;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,8 +21,8 @@ import java.util.Map;
 /**
  * Request and response plumbing shared by ProfileServlet and SocialServlet.
  *
- * <p>TODO(Member 1): replace {@link #sessionUserId} with the shared authentication filter.
- * The JSON envelope matches the other feature APIs.
+ * <p>Authentication is also enforced globally by AuthFilter; this class reads the same session
+ * attribute. The JSON envelope matches the other feature APIs.
  */
 final class SocialHttp {
 
@@ -49,6 +51,16 @@ final class SocialHttp {
             writeError(resp, 401, "UNAUTHORIZED", "Please log in to continue.");
             return;
         }
+        if (!isReadOnly(req.getMethod())) {
+            // Follow, unfollow, username and privacy changes need the session's CSRF token,
+            // the same rule AuthServlet and RankingServlet already apply.
+            try {
+                AuthContext.verifyCsrf(req);
+            } catch (AccountException e) {
+                writeError(resp, e.status(), e.code(), e.getMessage());
+                return;
+            }
+        }
         try {
             writeOk(resp, action.run(viewerId));
         } catch (SocialException e) {
@@ -57,6 +69,10 @@ final class SocialHttp {
             servlet.log("Request failed: " + req.getMethod() + " " + req.getRequestURI(), e);
             writeError(resp, 500, "SERVER_ERROR", SERVER_ERROR_MESSAGE);
         }
+    }
+
+    private static boolean isReadOnly(String method) {
+        return "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
     }
 
     /** The signed-in user from the HTTP session, never from a request parameter. */

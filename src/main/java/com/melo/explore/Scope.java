@@ -7,7 +7,8 @@ package com.melo.explore;
  * FRIENDS - only users the viewer follows (a follower may see private lists).
  *
  * Same rule for the bar chart and the Community Chart (design doc 3.2 / 3.4).
- * TODO(Member 5): replace with the shared visibility policy once agreed.
+ * Charts are anonymous aggregates, so they follow design section 3.2 rather than the per-list
+ * rule in VisibilityPolicy.
  */
 public enum Scope {
     ALL, FRIENDS;

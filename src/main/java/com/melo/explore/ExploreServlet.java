@@ -26,8 +26,8 @@ import java.util.Optional;
  *
  * Returns 401 when no user is logged in, except that guests may read the public Community Chart
  * (scope=all). Same envelope and headers as SocialHttp.
- * TODO(Member 1): swap the inline session check for the shared authentication filter.
- * The JSON envelope matches the other feature APIs.
+ * AuthFilter enforces the same guest rule before this servlet runs. The JSON envelope matches
+ * the other feature APIs.
  */
 @WebServlet(urlPatterns = {
         "/api/explore", "/api/explore/item",
@@ -36,7 +36,7 @@ public class ExploreServlet extends HttpServlet {
 
     // serializeNulls keeps every field present, matching the social endpoints' responses.
     private static final Gson GSON = new GsonBuilder().serializeNulls().create();
-    // TODO(Member 1): confirm the session attribute name for the signed-in user ID.
+    // Same attribute name as AuthContext.USER_ID.
     private static final String SESSION_USER_ID = "userId";
 
     private final ExploreService service = new ExploreService();

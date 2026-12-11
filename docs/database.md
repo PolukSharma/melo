@@ -38,13 +38,15 @@ Apply 001 then 002 if starting from the old four-table draft. A new install uses
 Use these instead of the migration for a new installation:
 
 ```bash
-mysql -u YOUR_USER -p < database/schema.sql
-mysql -u YOUR_USER -p < database/schema_test.sql
+mysql -u YOUR_USER -p melo < database/schema.sql
+mysql -u YOUR_USER -p melo_test < database/schema.sql
 ```
 
-The scripts create/select melo or melo_test and create all six tables. They require MySQL 8.0.19+
+Create the empty `melo` and `melo_test` databases first (deployment document, Step 3). The schema
+script creates all six tables in whichever database you name. `database/schema_test.sql` is the
+older self-contained variant that creates and selects `melo_test` itself; it still works. They require MySQL 8.0.19+
 (the metadata upsert uses a row alias). They are fresh-install scripts, not rerunnable migrations.
-The test script differs only in its CREATE DATABASE and USE statements.
+The self-contained test script differs from schema.sql only in its CREATE DATABASE and USE statements.
 
 ## Persisted values
 

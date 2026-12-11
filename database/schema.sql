@@ -1,10 +1,8 @@
--- Melo draft schema for MySQL 8.0.19+.
--- Run once on a fresh database. Change melo to melo_test for test setup.
-CREATE DATABASE IF NOT EXISTS melo
-    CHARACTER SET utf8mb4;
-
-USE melo;
-
+-- Melo schema for MySQL 8.0.19+.
+-- Run once on a fresh, empty database, naming the target on the command line:
+--   mysql -u melo_app -p melo      < database/schema.sql
+--   mysql -u melo_app -p melo_test < database/schema.sql   (isolated test database)
+-- Create the database first (see the deployment document, Step 3).
 SET NAMES utf8mb4;
 
 SET time_zone = '+00:00';

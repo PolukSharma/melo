@@ -59,7 +59,7 @@
             action.appendChild(ranked);
             return;
         }
-        // TODO(Member 4): ranking.html reads ?add={itemId} and starts the add flow for that item.
+        // ranking.html reads ?add={itemId} and starts the add flow for that item.
         var add = document.createElement('a');
         add.className = 'btn btn-primary';
         add.href = 'ranking.html?add=' + encodeURIComponent(item.itemId);
