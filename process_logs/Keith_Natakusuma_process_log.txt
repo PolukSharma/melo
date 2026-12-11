@@ -1,0 +1,308 @@
+# AI-Assisted Development Log
+# Melo - CSCI 201 Final Project, Member 6 (Live Feed and Taste Matching)
+# Student Name: Keith
+# Date: 12/10/2026
+
+================================================================================
+SESSION 1: Polling Without Missing Events
+================================================================================
+
+PROMPT 1:
+"My feed polls for new activity with ?after=<newest event id>. If more than 50 new
+events pile up, or two ranking transactions commit out of order, can the poll skip
+an event? How do I make it safe?"
+
+AI RESPONSE SUMMARY:
+- For a backlog: a poll should return the OLDEST events above the cursor (then
+  reverse them for display), not the newest. That leaves no gap, and the next poll
+  continues from the newest event it got
+- Fetch limit + 1 rows so the response can say hasMore without a second query
+- Out-of-order commits are a separate problem. IDs are assigned on insert, but the
+  event is written inside the ranking transaction, so a lower ID can become visible
+  AFTER a higher one. A poll that already moved past it never sees it
+- Possible fixes for that: poll with a small overlap (cursor minus a margin) and
+  drop events the page already shows, or only trust events older than a few
+  seconds
+
+WHAT I LEARNED:
+- "Newest first" for display and "oldest first" for a poll are different needs
+- An event-ID cursor is only safe if IDs become visible in order, and
+  auto-increment doesn't promise that when transactions overlap
+- The Set of shown event IDs I already needed for duplicates also makes an overlap
+  fix cheap
+
+CODE SNIPPET USED:
+```java
+// One extra row tells us whether more remain without a second query.
+List<FeedEvent> oldestFirst =
+        rankEventDAO.findNewer(conn, scope, viewerId, paging.after(), limit + 1);
+boolean hasMore = oldestFirst.size() > limit;
+List<FeedEvent> page = new ArrayList<>(
+        hasMore ? oldestFirst.subList(0, limit) : oldestFirst);
+Collections.reverse(page);
+return new FeedPage(page, null, hasMore);
+```
+
+ISSUES ENCOUNTERED:
+- Backlog gap: found in design review, before it could happen. FeedServiceTest
+  checks that a backlog of 160 events comes back across polls with no gap
+- Out-of-order commits: found in review after the code was written, and NOT fixed
+- The limit and cursor come from the URL, so they have to be validated
+
+HOW I FIXED IT:
+- Backlog: done (oldest first, then reversed)
+- Validation: FeedRules rejects a bad limit or cursor with a 400, clamps limit to 50,
+  and rejects before and after together (FeedRulesTest)
+- Out-of-order commits: not implemented. Plan is to poll with a small overlap and
+  let the shown-ID Set drop the repeats
+
+--------------------------------------------------------------------------------
+
+PROMPT 2:
+"How do I stop the poll from returning the same new events every 30 seconds while
+the 'new events' banner is up, and from moving the page while someone is reading?"
+
+AI RESPONSE SUMMARY:
+- Keep polled events in a pending list behind a "Show N new events" button, and
+  insert them only when it is clicked, then focus the first new event
+- The next poll's cursor is the newest ID shown OR waiting in the banner
+- If the poll says hasMore, the banner reads "50+ new events"
+
+WHAT I LEARNED:
+- Two lists (shown and pending) both have to feed the cursor, or events repeat
+- Moving focus instead of scrolling keeps the reader's place
+
+ISSUES ENCOUNTERED:
+- Repeated events and page jump: prevented by the design. The browser test with a
+  fake clock checks that the scroll position does not change, that a second poll
+  does not double-count, and that clicking the banner shows 7,6,5,4,3,2,1 with no
+  duplicates
+
+================================================================================
+SESSION 2: Privacy and Speed in the Feed Query
+================================================================================
+
+PROMPT 3:
+"The feed has to load in under 2 seconds for someone following 100 accounts, and
+a followers-only user's activity must only reach their followers. How do I get both
+in one query, and what happens if someone goes private after my page has loaded?"
+
+AI RESPONSE SUMMARY:
+- Enforce privacy in the SQL: join the event owner as users u and append Member 5's
+  shared VisibilityPolicy.VISIBLE_OWNER_SQL, so hidden events are never fetched
+- Speed: an index on rank_events (user_id, event_id), plus a test with 100 followed
+  accounts
+- A user who goes private is hidden from the next request on, but events already on
+  screen stay until reload
+- A taste match only says "similar taste". It never widens who can see events, so a
+  matched followers-only user stays hidden until the viewer follows them
+
+WHAT I LEARNED:
+- Reusing the team's rule keeps every feature consistent. If Member 5 changes it,
+  the feed changes with it
+- The same viewer ID is bound three times in a fixed order: once for the scope join
+  and twice for the visibility check
+- A LEFT JOIN on items keeps an event visible even if its catalog row is gone
+
+CODE SNIPPET USED:
+```java
+ps.setLong(1, viewerId); // scope: which users' events
+ps.setLong(2, viewerId); // visibility: owner check
+ps.setLong(3, viewerId); // visibility: follower check
+ps.setLong(4, cursor);
+ps.setInt(5, limit);
+```
+
+ISSUES ENCOUNTERED:
+- Speed: NOT tested. The 100-account test is written but has not run (no MySQL in
+  the session)
+- Found in review: if someone follows only a few quiet users, MySQL may have to scan
+  many unrelated events, and the 100-busy-accounts test would not show it
+- The repo had no schema, so the index is only a proposal
+
+HOW I FIXED IT:
+- Proposed the index in docs/feed-schema-proposal.sql for Member 8
+- RankEventDAOTest checks that matched public users show up, matched followers-only
+  users are hidden, and following them reveals their activity. Not run yet
+- A SQLite check of the real SQL strings passed, and a removed item keeps its
+  details with a null new rank
+
+================================================================================
+SESSION 3: Making the Background Job Safe to Fail
+================================================================================
+
+PROMPT 4:
+"If the taste-match job fails halfway through its rebuild, will users be left with
+an empty or partial taste_matches table? How do I prevent that?"
+
+AI RESPONSE SUMMARY:
+- Do the whole rebuild in one transaction: turn off auto-commit, delete every match,
+  insert the new ones, commit. On any error, roll back so the old matches stay
+- Schedule with scheduleWithFixedDelay (not fixed rate) so a slow run can never
+  overlap the next one
+- run() catches everything and logs it, so one failure doesn't cancel the schedule
+
+WHAT I LEARNED:
+- Other connections keep seeing the old rows until the commit, so readers never see
+  a half-built table
+- A scheduled task that throws is cancelled by the executor, so run() must never
+  throw
+
+CODE SNIPPET USED:
+```java
+conn.setAutoCommit(false);
+try {
+    int rows = dao.replaceAll(conn, MIN_SHARED_LIKED);
+    conn.commit();
+    return rows;
+} catch (SQLException | RuntimeException e) {
+    conn.rollback();
+    throw e;
+}
+```
+
+ISSUES ENCOUNTERED:
+- Found in review: the job has to be started and stopped with the application, which
+  is Member 8's startup code. If stop() is never called, its thread would leak on a
+  Tomcat redeploy
+- Not tested yet: the job has never run against MySQL
+
+HOW I FIXED IT:
+- start() and stop() are listed as handoffs for Member 8 in the feed README
+- TasteMatchDAOTest covers "a refresh drops pairs that no longer qualify" and "an
+  invalid threshold is rejected before anything is deleted". It is waiting for a
+  melo_test database
+
+================================================================================
+SESSION 4: Improving the Taste-Match Query
+================================================================================
+
+PROMPT 5:
+"New users only have a few Liked items, so their For You tab is empty, and my
+taste-match self-join might be slow on a big table. How can I improve both?"
+
+AI RESPONSE SUMMARY:
+- The query joins ranked_entries to itself on item_id, keeps Liked rows on both
+  sides, excludes the same user, then GROUP BY the user pair with
+  HAVING COUNT(DISTINCT item_id) >= 3
+- Songs and albums count together toward the three, and each pair is stored once per
+  direction so For You can look up "who matches me" with one column
+- Speed: an index on ranked_entries (item_id, tier, user_id)
+- Empty For You: show a friendly message. The threshold of three comes from the
+  design, so changing it is a team decision
+- Not done: updating matches incrementally instead of rebuilding every 6 hours
+
+WHAT I LEARNED:
+- A self-join compares rows of one table with each other, and HAVING filters on the
+  count per group
+- COUNT(DISTINCT ...) keeps the count honest even if a table held a repeated entry
+- A cold-start problem is a product decision as much as a code one
+
+CODE SNIPPET USED:
+```sql
+INSERT INTO taste_matches (user_id, matched_user_id, shared_liked_count, computed_at)
+SELECT a.user_id, b.user_id, COUNT(DISTINCT a.item_id), UTC_TIMESTAMP(3)
+FROM ranked_entries a
+JOIN ranked_entries b ON b.item_id = a.item_id AND b.user_id <> a.user_id
+WHERE a.tier = ? AND b.tier = ?
+GROUP BY a.user_id, b.user_id
+HAVING COUNT(DISTINCT a.item_id) >= ?
+```
+
+ISSUES ENCOUNTERED:
+- The repo had no schema, so "Liked" had to be assumed to mean
+  ranked_entries.tier = 'LIKED'
+- Slow on a big table: not measured. There is no real data yet
+
+HOW I FIXED IT:
+- The assumption is marked TODO(Member 8) in TasteMatchDAO and listed in the README
+- The page shows an empty message for For You that explains how to get matches
+- Proposed the index in docs/feed-schema-proposal.sql
+- The SQLite check showed that a user sharing only two Liked items does not match,
+  and a pair with three does, in both directions
+
+================================================================================
+SESSION 5: Debugging the Feed Page
+================================================================================
+
+PROMPT 6:
+"After I load the last page of the feed, the 'Load more' button is still showing,
+and my browser test script keeps failing. What is wrong?"
+
+AI RESPONSE SUMMARY:
+- Two of the three failures were mistakes in my test script: the wrong row number,
+  and a selector that matched a hidden error element belonging to the Friends page
+- The third was a real bug: .feed-more { display: block } overrides the browser's
+  [hidden] rule, so the button stays visible when shared.css (which has its own
+  [hidden] rule) is not loaded
+- Also guard the page against slow or repeated responses: a token that changes on
+  every tab switch, and a Set of event IDs already shown
+- Build every row with createElement and textContent, never innerHTML
+
+WHAT I LEARNED:
+- A class that sets display can silently beat the hidden attribute
+- Async code can finish out of order, so each response must check it is still the one
+  the user is waiting for
+- A fake API server plus a fake clock lets a browser test cover the 30-second poll
+  without waiting
+- When a test fails, check the test itself before the feature
+
+CODE SNIPPET USED:
+```js
+const myToken = ++token;
+...
+const page = await api.get(tab.path, { limit: PAGE_SIZE });
+if (myToken !== token) {
+    return;   // the user switched tabs while this was loading
+}
+```
+
+ISSUES ENCOUNTERED:
+- Found in the browser test: the hidden "Load more" button
+- Maven and MySQL could not be used in the workspace, so the page was only checked
+  in a headless browser against a fake API
+- Not tested yet: the page with Member 4's shared.css, and in the real Tomcat app
+
+HOW I FIXED IT:
+```css
+.feed-banner[hidden],
+.feed-more[hidden] {
+    display: none;
+}
+```
+- Corrected the two test-script mistakes
+- After the fixes every check passed: paging with no repeated events, the banner with
+  no scroll jump, the empty and error states, and API text such as
+  <img onerror=...> shown as plain text
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Spotting the polling gap in my cursor idea before it became a bug
+- Putting the privacy rule in the SQL using the team's shared policy
+- Making the taste-match rebuild one transaction that is safe to fail
+- Finding the [hidden] CSS bug with a browser test
+
+Challenges I solved with AI help:
+- Paging and polling without repeated or skipped events (backlog case)
+- Showing removed items without inventing a new rank
+- Dropping stale or duplicate responses in the browser
+
+What I would do differently:
+- Get the schema, design pages and test plan before starting, so the guessed
+  columns and the TC numbers are not left open
+- Set up Maven and the melo_test database early so the 19 database tests run
+- Fix the out-of-order commit gap in polling before the demo
+- Test the feed query with a few quiet followed users, not only 100 busy ones
+
+Key concepts learned:
+- Cursor (keyset) paging, limit + 1, and polling that leaves no gap
+- Privacy enforced in queries, not in the browser
+- Transactions with rollback, and fixed-delay scheduled jobs
+- Self-join with GROUP BY and HAVING COUNT(DISTINCT ...)
+- Guarding async code against stale responses and duplicates
+
+Time spent: 7 hours
+AI tools used: Claude
