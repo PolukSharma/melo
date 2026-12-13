@@ -1,0 +1,396 @@
+# AI-Assisted Development Log
+# Melo - CSCI 201 Final Project, Member 8
+# Student Name: Amelia Schroeder
+# Date: 12/12/2026
+# AI Tool: ChatGPT
+
+================================================================================
+SESSION 1: MySQL Schema and Database Requirements (December 4)
+================================================================================
+
+PROMPT 1:
+"figure out everything implied about the database schema. create a sql file to create it with todos where you can't know"
+
+AI RESPONSE SUMMARY:
+- Generated a draft MySQL schema from the existing Java queries for users,
+  items, ranked_entries, and follows.
+- Included primary/foreign keys, uniqueness constraints, checks, metadata
+  fields, score storage, and indexes.
+- Left TODOs for unresolved ranking and feed-storage decisions.
+
+PROMPT 2:
+"can you update the sql file to be more normal? like no need for backticks, no need for collation, we're using standard mysql"
+
+AI RESPONSE SUMMARY:
+- Revised the schema into simpler MySQL syntax without backticks or explicit
+  collation declarations.
+- Kept the table definitions, constraints, and remaining TODOs in the revised
+  SQL.
+
+WHAT I LEARNED:
+- Existing DAO queries can reveal schema requirements, but they do not resolve
+  every design decision, such as how ties should be stored.
+- Constraints need to enforce application rules, including preventing duplicate
+  follows and preventing a user from following themselves.
+- Indexes should support the queries the application actually runs.
+
+CODE SNIPPET USED:
+```sql
+    PRIMARY KEY (follower_id, followee_id),
+    KEY idx_follows_followee_created (followee_id, created_at),
+    KEY idx_follows_follower_created (follower_id, created_at),
+    CONSTRAINT fk_follows_follower
+        FOREIGN KEY (follower_id) REFERENCES users (user_id),
+    CONSTRAINT fk_follows_followee
+        FOREIGN KEY (followee_id) REFERENCES users (user_id),
+    CONSTRAINT chk_follows_not_self
+        CHECK (follower_id <> followee_id)
+```
+
+ISSUES ENCOUNTERED:
+- The initial project had SQL queries and database TODOs but did not include the
+  complete schema or application writes for rankings.
+- Some fields expected by teammates' code needed to be added to the schema.
+- Tie storage and parts of the ranking/feed contract still needed decisions.
+
+HOW I FIXED IT:
+- Asked for a schema inferred from the actual project, with TODOs where the code
+  did not establish the answer.
+- Requested a simpler MySQL version instead of keeping unnecessary formatting
+  and collation declarations.
+- Used the schema and handoff inventory to identify the remaining integration
+  work. Generating the SQL was separate from executing it against MySQL.
+
+================================================================================
+SESSION 2: Clarifying JDBC Design and Directing Integration (December 4)
+================================================================================
+
+PROMPT 3:
+"nvm I think they might have meant not literal pooling by pool"
+
+AI RESPONSE SUMMARY:
+- Revised the initial pooling interpretation to a shared connection factory
+  that opens a new JDBC connection per call.
+- Kept the existing environment variables and MySQL driver, and removed the
+  pooling dependency and its lifecycle listener.
+
+PROMPT 4:
+"add alternate connection that allows custom connection"
+
+AI RESPONSE SUMMARY:
+- Added Database.getConnection(url, user, password) alongside the
+  environment-based getConnection() method.
+- Used the same JDBC driver loading and UTC connection settings for the
+  explicit-credentials path.
+- Reported compilation and recording-driver checks; live MySQL behavior was
+  not tested in the AI environment.
+
+PROMPT 5:
+"can you do all of that? we are not using connection source to be clear. never. I also have env connection set right"
+
+AI RESPONSE SUMMARY:
+- Generated the Keith integration using Database directly and removed
+  references to ConnectionSource.
+- Preserved the environment-based connection settings, added feed/taste-match
+  database integration and migrations, and wired background-job lifecycle
+  handling.
+
+WHAT I LEARNED:
+- The word pool can be ambiguous in a handoff; the requested behavior needs to
+  be clarified before adding a dependency or changing connection ownership.
+- A shared helper can centralize configuration while opening independent
+  connections that callers close.
+- Supporting an explicit-credentials overload also requires keeping connection
+  options consistent with the environment-based entry point.
+- Cross-module integration includes database calls, migrations, and job
+  lifecycle handling as well as merging files.
+
+CODE SNIPPET USED:
+```java
+Properties properties = new Properties();
+properties.setProperty("user", user);
+properties.setProperty("password", password);
+properties.setProperty("connectionTimeZone", "UTC");
+properties.setProperty("forceConnectionTimeZoneToSession", "true");
+```
+
+ISSUES ENCOUNTERED:
+- The original pooling interpretation was broader than what I thought the
+  handoff required.
+- Modules used temporary connection adapters, while my Tomcat environment was
+  already configured.
+- Feed events still needed ranking writes connected to the same transaction.
+- Deployment also exposed a missing Gson runtime dependency and numbered Java
+  copies from a folder merge.
+
+HOW I FIXED IT:
+- Clarified the intended connection behavior and requested the alternative
+  method for custom connection settings.
+- Explicitly rejected ConnectionSource and required the existing environment
+  configuration to be preserved.
+- Supplied updated project versions and directed the integration order: Keith
+  first, then Surpreet. AI generated the integration code, transactional ranking
+  writes, navigation, migrations, and supporting tests.
+- Reported that the Gson startup issue worked after the deployment dependency
+  correction and later reported that the numbered copies were gone.
+- Kept those observed results separate from confirmation that the entire
+  integrated application passed testing.
+
+================================================================================
+SESSION 3: UI Consistency and Understanding Data Flow (December 4)
+================================================================================
+
+PROMPT 6:
+"do you see the UI on the log in vs the UI on the logged in page? which do you think is better. I have opinions but I want yours"
+
+AI RESPONSE SUMMARY:
+- Compared the login design with the signed-in pages and identified their
+  inconsistent visual styling.
+- Recommended using the login page's visual identity across the signed-in
+  interface.
+
+PROMPT 7:
+"can you please fix that? also how is data entering this thing btw"
+
+AI RESPONSE SUMMARY:
+- Generated the green/lime/cream signed-in refresh with shared navigation and
+  HTML/CSS changes, delivered as melo-ui-refresh.patch and melo-green-ui.zip.
+- Explained that MusicBrainz searches cache music metadata, user actions
+  create account/follow/ranking rows, and feeds/charts/playlists derive data
+  from those rows.
+
+WHAT I LEARNED:
+- Creating a database schema does not populate the application with music,
+  users, or rankings.
+- Search results can be cached before a user adds an item to their rankings.
+- The visible pages depend on both stored data and the frontend code that
+  displays it.
+
+CODE SNIPPET USED:
+```bash
+git apply --check /path/to/melo-ui-refresh.patch
+git apply /path/to/melo-ui-refresh.patch
+```
+
+ISSUES ENCOUNTERED:
+- The login and signed-in interfaces did not share a consistent visual style.
+- I needed to understand how the empty tables would get real application data.
+- Delivering the refresh did not establish that it had been applied to my
+  deployed copy successfully.
+
+HOW I FIXED IT:
+- Identified the difference between the login and signed-in designs and asked
+  for a comparison before requesting a change.
+- Asked how the application obtains and stores its data, alongside the UI
+  change, so the visible behavior could be connected to the backend.
+- Followed up on patch failures and the missing visible changes. Successful
+  application was not confirmed in that exchange.
+
+================================================================================
+SESSION 4: Search Relevance and Reviewing a Failed Fix (December 9)
+================================================================================
+
+PROMPT 8:
+"also, when I search, for instance, the word red, it likes to show songs with titles like red red red red red instead of just red]"
+
+AI RESPONSE SUMMARY:
+- Supplied an initial search-relevance change that reordered the first 100
+  MusicBrainz matches.
+- The limited candidate set could still be dominated by titles that repeated
+  the query word.
+
+PROMPT 9:
+"it's still sorted by red count LOL"
+
+AI RESPONSE SUMMARY:
+- Revised the approach to penalize repeated words and fetch another candidate
+  batch excluding doubled phrases.
+- Delivered melo-fixed-v2.zip and melo-replacements-v2.zip and reported
+  focused checks. Live MusicBrainz verification remained blocked.
+
+WHAT I LEARNED:
+- Reordering a limited candidate set cannot recover useful results that were
+  never retrieved.
+- A relevance issue can involve both which candidates are fetched and how
+  those candidates are ranked.
+- A concrete counterexample is useful for checking an AI-generated fix.
+
+CODE SNIPPET USED:
+The reproduction input was:
+```text
+red
+```
+The reported bad results included titles such as "red red red red red".
+
+ISSUES ENCOUNTERED:
+- Searching for a short title favored repetition-heavy titles.
+- I reported that the first delivered fix still had the same behavior.
+- During the same work, I clarified that the cover-image issue was on Explore
+  and requested the cover behavior already used by other pages.
+
+HOW I FIXED IT:
+- Supplied the red query as a reproducible example and challenged the first
+  fix when it did not change the observed ordering.
+- Obtained a second revision addressing retrieval and repetition penalties.
+- A successful local retest of that revision is not recorded.
+
+================================================================================
+SESSION 5: Test Isolation, Login Fixtures, and Failure Diagnosis (December 10)
+================================================================================
+
+PROMPT 10:
+"wait test db resets db. but other tests depend on having default user"
+
+AI RESPONSE SUMMARY:
+- Recognized the dependency I raised: if Tomcat and destructive database tests
+  use the same database, resets can remove the account expected by the browser
+  test.
+- After I supplied TestDb, confirmed that reset() deletes users and that
+  user() uses FAKE_HASH, which is not tied to the browser-test password.
+- During follow-up, suggested database isolation and generated an
+  account-seeding change. I requested the minimal edit, and the final
+  suggestion used the existing melo.testUser and melo.testPassword arguments
+  without another seed flag.
+
+WHAT I LEARNED:
+- A browser test can depend on account data that another test deletes.
+- A passing connection-helper unit test does not establish that a real login
+  account exists or has a matching password hash.
+- Account fixtures used for authentication need a password hash that matches
+  the credentials supplied to the browser test.
+- Shared fixture rows can affect tests expecting empty tables, so seeding and
+  database isolation need to be considered together.
+
+CODE SNIPPET USED:
+The final suggested addition at the end of reset():
+```java
+String username = System.getProperty("melo.testUser");
+String password = System.getProperty("melo.testPassword");
+
+if (username != null && password != null) {
+    insert(source,
+            "INSERT INTO users (username, password_hash, is_public, created_at)"
+                    + " VALUES (?, ?, 1, UTC_TIMESTAMP())",
+            username, BCrypt.hashpw(password, BCrypt.gensalt()));
+}
+```
+Required import:
+```java
+import org.mindrot.jbcrypt.BCrypt;
+```
+
+ISSUES ENCOUNTERED:
+- The browser tests initially aborted because required system properties were
+  absent, then could not connect until the app was running.
+- Once reachable, the success-login test remained on login.html. Added failure
+  diagnostics exposed the page message "Invalid username or password."
+- The local Maven result was 259 tests run, 258 passed, 1 failed, 0 errors,
+  and 0 skipped. The failing test had not reached its logout/Back assertions.
+- The pasted reset helper deleted all users in its target database. Whether
+  Tomcat used that same database still mattered to the diagnosis.
+
+HOW I FIXED IT:
+- Supplied the Maven failure output and the login/test helper code to narrow
+  the failure from browser connectivity to rejected authentication.
+- Pointed out the dependency between destructive resets and the default user,
+  then supplied TestDb so that its deletion and fixture behavior could be read.
+- Requested a small, explicit change to recreate the chosen account after a
+  reset. The final code suggestion is recorded above; final success is pending
+  a recorded rerun.
+
+================================================================================
+SESSION 6: Deleting One User and Checking Schema Dependencies (December 12)
+================================================================================
+
+PROMPT 11:
+"I need to delete just one user and all associated data"
+
+AI RESPONSE SUMMARY:
+- Initially supplied user-specific deletion SQL covering follows,
+  ranked_entries, and users.
+- That first answer omitted the newer rank_events and taste_matches
+  dependencies.
+
+PROMPT 12:
+"YOU have rank events tables mna"
+
+AI RESPONSE SUMMARY:
+- Corrected the SQL to include rank_events and both sides of taste_matches,
+  followed by ranked_entries, both sides of follows, and users.
+- Grouped the cleanup in a transaction with guidance to roll back on error and
+  preserved shared song/album metadata.
+- No successful execution of the corrected deletion script is recorded.
+
+WHAT I LEARNED:
+- Deleting one account requires checking every table that references that user,
+  including tables added during later integrations.
+- Relationship tables can reference an account on either side of a pair.
+- User-specific cleanup should preserve music metadata shared by other users.
+- An AI answer based on an older schema needs to be checked against the actual
+  integrated schema.
+
+CODE SNIPPET USED:
+The existing reset helper provided a reference for the table dependencies:
+```java
+private static final String[] TABLES_CHILD_FIRST =
+        {"rank_events", "taste_matches", "ranked_entries", "follows", "items", "users"};
+```
+The user-specific cleanup preserves items rather than applying the full reset.
+
+ISSUES ENCOUNTERED:
+- The first suggested deletion missed rank_events and taste_matches.
+- Clearing every table would also remove other users' data, beyond the scope
+  of deleting one account.
+
+HOW I FIXED IT:
+- Narrowed the request to one user and explicitly pointed out the missing
+  rank-events dependency.
+- Obtained corrected transactional cleanup covering the integrated schema.
+- Kept the proposed SQL separate from a confirmed execution result.
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Translating existing DAO queries into a schema while marking unresolved
+  decisions instead of treating guesses as requirements
+- Revising the JDBC implementation after I clarified the connection behavior
+  and rejected the temporary ConnectionSource approach
+- Adding diagnostics that exposed the browser page's actual login error
+- Producing revised code or SQL after I supplied a failing example or pointed
+  out a missing dependency
+
+Challenges I solved with AI help:
+- Clarifying the pooling requirement and keeping shared database access
+  consistent with the existing deployment configuration
+- Resolving the reported Gson deployment issue and numbered source-file copies
+- Reproducing the red search-ranking problem and identifying that the first fix
+  still returned the wrong ordering
+- Recognizing a possible conflict between database resets and the browser
+  test's required user, then inspecting the actual fixture helper
+- Catching the omitted rank_events/taste_matches cleanup in the first answer
+  about deleting a user and obtaining corrected SQL
+
+What I would do differently:
+- Clarify ambiguous handoff terms and shared database interfaces earlier
+- Agree on schema fields, tie storage, API fields, and test-data ownership
+  before integrating the modules
+- Check generated changes against a concrete input, actual error output, and
+  the current schema after each revision
+- Keep local verification results separate from AI-generated code and checks
+  performed with fakes
+
+Key concepts learned:
+- Schema inference, relational constraints, and query-driven indexes
+- Connection ownership, configuration, and method overloading in JDBC
+- Transactions, migrations, and background-job lifecycle integration
+- Application data flow and metadata caching
+- Search candidate retrieval versus result ordering
+- Test isolation, account fixtures, password hashes, and browser diagnostics
+- Referential integrity and user-specific deletion across related tables
+
+
+
+Time spent: 3h on building, 3h on integrating
+AI tools used: ChatGPT.
